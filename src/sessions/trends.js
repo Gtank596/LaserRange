@@ -7,6 +7,8 @@ import { summarizeSession } from './metrics.js';
 // - Simulated sessions (the test pattern) are left out of every chart.
 // - Accuracy and group size use scored sessions only, since only those have
 //   ring scores and positions on the target.
+// - Accuracy uses Bullseye sessions only. A game such as Ring hunt scores the
+//   same hits by other rules.
 // - A chart needs at least two sessions; one point is not a trend.
 // - Only the most recent sessions are drawn (TREND_LIMIT), so the chart stays
 //   readable on a phone.
@@ -30,6 +32,7 @@ export const MIN_TREND_POINTS = 2;
  * @property {number | null} fixedMax  top of the scale when it is fixed (100 for a percentage)
  * @property {TrendPoint[]} points  oldest first
  * @property {number} left        real sessions that could not be used for this chart
+ * @property {number} [games]     sessions of another game left out of this chart (accuracy only)
  */
 
 const byStart = (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt);
@@ -43,6 +46,7 @@ export function buildTrends(sessions, { limit = TREND_LIMIT } = {}) {
   const real = sessions.filter((session) => !session.simulated).sort(byStart);
   const rows = real.map((session) => ({ session, summary: summarizeSession(session) }));
   const scored = rows.filter((row) => row.summary.scored);
+  const bullseye = scored.filter((row) => row.summary.game.id === 'bullseye');
   const point = (row, value) => ({ id: row.session.id, startedAt: row.session.startedAt, value });
   const recent = (points) => points.slice(-limit);
 
@@ -52,10 +56,13 @@ export function buildTrends(sessions, { limit = TREND_LIMIT } = {}) {
       key: 'accuracy',
       title: 'Accuracy',
       unit: '%',
-      note: 'Points scored out of the points possible for the hits that were detected. Higher is better.',
+      note: 'Points scored out of the points possible for the hits that were detected, in Bullseye sessions. Higher is better.',
       fixedMax: 100,
-      points: recent(scored.filter((row) => row.summary.accuracyPct !== null).map((row) => point(row, row.summary.accuracyPct))),
+      // Bullseye only: another game scores the same hits differently, so its
+      // percentage does not belong on the same line.
+      points: recent(bullseye.filter((row) => row.summary.accuracyPct !== null).map((row) => point(row, row.summary.accuracyPct))),
       left: real.length - scored.length,
+      games: scored.length - bullseye.length,
     },
     {
       key: 'group',

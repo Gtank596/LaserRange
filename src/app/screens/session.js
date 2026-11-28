@@ -1,6 +1,5 @@
 import { buildRoiMask, createMapper } from '../../calibration/calibration.js';
 import { findTargetSquare } from '../../calibration/findSquare.js';
-import { scoreHit } from '../../calibration/scoring.js';
 import { loadPrintScale } from '../../calibration/printScale.js';
 import { calibrationFits } from '../../calibration/store.js';
 import { createTargetLock } from '../../calibration/targetLock.js';
@@ -10,13 +9,15 @@ import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
 import { confidenceWord, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
+import { cleanGame, describeJudged, gameLabel, judgeHit, saveGame } from '../../games/games.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
 import { createSkipCounter } from '../../sessions/skips.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
 import { formatClock, sessionSummaryHtml, targetPoints } from '../../ui/sessionView.js';
-import { targetLegendHtml, targetOverlaySvg } from '../../ui/targetOverlay.js';
+import { mountGamePicker } from '../../ui/gamePicker.js';
+import { targetLegend, targetOverlaySvg } from '../../ui/targetOverlay.js';
 import { BUILD_ID } from '../build.js';
 import { appState } from '../state.js';
 import { keepAwake } from '../wakeLock.js';
@@ -72,6 +73,11 @@ export function sessionScreen(root) {
       <p class="banner" id="s-status" role="status" aria-live="polite"></p>
 
       <div class="stack" id="s-setup">
+        <section class="card" aria-labelledby="s-game-title">
+          <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2></div>
+          <div class="stack" id="s-game"></div>
+        </section>
+
         <section class="card" aria-labelledby="s-ready-title">
           <div class="card__head"><h2 class="card__title" id="s-ready-title">Before you start</h2></div>
           <ul class="checklist">
@@ -129,12 +135,13 @@ export function sessionScreen(root) {
           <div class="stat"><span class="stat__value" id="s-score">–</span><span class="stat__label">Score</span></div>
           <div class="stat"><span class="stat__value" id="s-time">0:00</span><span class="stat__label">Time</span></div>
         </section>
+        <p class="goal-line" id="s-goal" hidden></p>
         <p class="scene" id="s-scene"></p>
         <p class="last-hit" id="s-last" aria-live="polite">No hits yet.</p>
         <section class="card" id="s-target-card" hidden>
-          <div class="card__head"><h2 class="card__title">Target</h2><span class="tag" id="s-target-tag" hidden>Simulated</span></div>
+          <div class="card__head"><h2 class="card__title">Target</h2><span class="tag" id="s-target-tag" hidden>Simulated</span><span class="tag tag--game" id="s-game-tag" hidden></span></div>
           <div id="s-target"></div>
-          ${targetLegendHtml}
+          <div id="s-legend"></div>
         </section>
         </div>
         <div class="preview preview--fit" id="s-preview">
@@ -200,11 +207,23 @@ export function sessionScreen(root) {
 
   // --- setup ---------------------------------------------------------------
 
+  // The game is chosen here and remembered on the device for next time.
+  const picker = mountGamePicker($('#s-game'), {
+    game: options.game,
+    target: getTarget(),
+    enabled: options.targetMode !== 'none',
+    onChange: (game) => {
+      options.game = game;
+      saveGame(game);
+    },
+  });
+
   function renderSetup() {
     $('#s-source').value = options.source;
     $('#s-sensitivity').value = String(options.redDelta);
     $('#s-dot').value = options.dotLimit;
     $('#s-target-mode').value = options.targetMode;
+    picker.set(options.game, options.targetMode !== 'none');
     const saved = appState.calibration;
     const item = $('#s-cal');
     item.className = '';
@@ -320,7 +339,7 @@ export function sessionScreen(root) {
     setPhase('finding');
     setStatus('info', 'Starting…', options.source === 'synthetic' ? '' : 'Your browser may ask for permission to use the camera.');
 
-    const { source, redDelta, dotLimit, targetMode } = options;
+    const { source, redDelta, dotLimit, targetMode, game } = options;
     const opened = await startVideoSession(video, { source, synthetic: TEST_PATTERN });
     if (disposed) {
       if (opened.ok) opened.session.stop();
@@ -340,6 +359,7 @@ export function sessionScreen(root) {
     finding = {
       source,
       settings: { redDelta, dotLimit },
+      game,
       video: opened.session,
       grabber: createFrameGrabber({ width: Math.min(FIND_WIDTH, video.videoWidth || FIND_WIDTH) }),
       corners: null,
@@ -363,7 +383,7 @@ export function sessionScreen(root) {
   function begin(target) {
     if (!finding) return;
     window.clearTimeout(finding.timer);
-    const { source, settings, video: videoSession } = finding;
+    const { source, settings, video: videoSession, game: chosenGame } = finding;
     const { redDelta, dotLimit } = settings;
     finding = null;
     setPhase('counting');
@@ -371,8 +391,15 @@ export function sessionScreen(root) {
     const calibration = target ? { corners: target.corners.map((corner) => ({ ...corner })), targetId: DEFAULT_TARGET_ID } : null;
     const mapper = calibration ? createMapper(calibration) : null;
     const scored = Boolean(mapper);
+    // A game needs the target: without one, hits are only counted.
+    const game = scored ? cleanGame(chosenGame, mapper.target) : null;
+    const goalRing = game?.id === 'ring' ? game.ring : null;
     $('#s-target-card').hidden = !scored;
     $('#s-target-tag').hidden = source !== 'synthetic';
+    $('#s-game-tag').hidden = !game || game.id === 'bullseye';
+    $('#s-game-tag').textContent = game ? gameLabel(game, mapper.target) : '';
+    $('#s-legend').innerHTML = targetLegend({ goalRing });
+    $('#s-goal').hidden = !goalRing;
     $('#s-preview').classList.toggle('preview--compact', scored);
     $('#s-hits').textContent = '0';
     $('#s-last').textContent = 'No hits yet.';
@@ -388,6 +415,8 @@ export function sessionScreen(root) {
       calibratedBy: scored ? target.by : null,
       mapper,
       scored,
+      // The game being played, as set when the session began (null without a target).
+      game,
       // How big the sheet printed, from the bar measurement entered on the print screen (1 if none).
       printScale: scored ? loadPrintScale() : 1,
       hits: [],
@@ -443,11 +472,12 @@ export function sessionScreen(root) {
   }
 
   function showRunning() {
-    const how = !live.scored
+    const base = !live.scored
       ? 'No target in use: hits are counted, not scored.'
       : live.calibratedBy === 'saved'
         ? 'Using the corners placed by hand: hits are placed on the target and scored.'
         : 'Target found: hits are placed on it and scored.';
+    const how = live.game && live.game.id !== 'bullseye' ? `${base} Game: ${gameLabel(live.game, live.mapper.target)}.` : base;
     setStatus('ok', live.source === 'synthetic' ? 'Simulated session running.' : 'Session running.', how);
   }
 
@@ -492,13 +522,25 @@ export function sessionScreen(root) {
       durationMs: Math.round(event.durationMs),
       travel: round(event.travel),
     };
+    let onGoal = false;
     if (live.mapper) {
       const place = live.mapper.imageToTarget(event.x, event.y);
       hit.targetX = round(place.x);
       hit.targetY = round(place.y);
-      hit.score = scoreHit(place, live.mapper.target);
+      // Judged from the rounded position, so reading the saved hit again gives the same answer.
+      const judged = judgeHit({ x: hit.targetX, y: hit.targetY }, live.mapper.target, live.game);
+      hit.score = judged.ring;
+      if (live.game.id !== 'bullseye') hit.points = judged.points;
+      onGoal = judged.zone === 'on';
     }
     live.hits.push(hit);
+    if (onGoal) {
+      // A hit on the chosen ring gets its own flourish.
+      const goal = $('#s-goal');
+      goal.classList.remove('is-pulsing');
+      void goal.offsetWidth;
+      goal.classList.add('is-pulsing');
+    }
     // Restart the tile's pulse so two quick hits both show.
     const tile = $('#s-hits-tile');
     tile.classList.remove('is-pulsing');
@@ -508,7 +550,7 @@ export function sessionScreen(root) {
   }
 
   function draftRecord() {
-    return { hits: live.hits, scored: live.scored, targetId: live.calibration?.targetId ?? null, printScale: live.printScale };
+    return { hits: live.hits, scored: live.scored, targetId: live.calibration?.targetId ?? null, printScale: live.printScale, game: live.game };
   }
 
   function renderLive() {
@@ -528,16 +570,22 @@ export function sessionScreen(root) {
 
     const last = live.hits[live.hits.length - 1];
     if (last) {
-      const where = live.scored ? (last.score > 0 ? `ring ${last.score}` : 'outside the rings') : 'counted';
+      const where = live.scored
+        ? describeJudged(judgeHit({ x: last.targetX, y: last.targetY }, live.mapper.target, live.game), live.game, live.mapper.target)
+        : 'counted';
       $('#s-last').textContent = `Hit ${live.hits.length}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
+    }
+    if (summary.game?.id === 'ring') {
+      $('#s-goal').innerHTML = `${icons.target}<span>On ring ${summary.game.ring}: <strong>${summary.onGoal}</strong> of ${summary.hits}</span>`;
     }
 
     if (live.scored) {
-      const { points } = targetPoints(draftRecord());
+      const { points, goalRing } = targetPoints(draftRecord());
       $('#s-target').innerHTML = targetOverlaySvg({
         hits: points,
         target: live.mapper.target,
-        label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} so far`,
+        goalRing,
+        label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} so far${goalRing ? `, ring ${goalRing} picked out` : ''}`,
       });
     }
     drawOverlay();
@@ -608,7 +656,7 @@ export function sessionScreen(root) {
       simulated: session.source === 'synthetic',
       scored: session.scored,
       targetId: session.calibration?.targetId ?? null,
-      ...(session.scored ? { printScale: session.printScale, calibratedBy: session.calibratedBy } : {}),
+      ...(session.scored ? { printScale: session.printScale, calibratedBy: session.calibratedBy, game: session.game } : {}),
       settings: session.settings,
       notCounted: session.skips.counts(),
       build: BUILD_ID,

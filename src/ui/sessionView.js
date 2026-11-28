@@ -1,9 +1,10 @@
 import { CHECK_BAR_MM, safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
+import { describeJudged, gameLabel, gameRules, judgeHit } from '../games/games.js';
 import { describeFlashLengths, flashLengths, summarizeSession } from '../sessions/metrics.js';
 import { describeSkips } from '../sessions/skips.js';
-import { targetLegendHtml, targetOverlaySvg } from './targetOverlay.js';
+import { targetLegend, targetOverlaySvg } from './targetOverlay.js';
 
 // Shared markup for showing a session: used by the results at the end of a
 // session, by History, and by the dashboard.
@@ -22,30 +23,58 @@ export function formatWhen(iso) {
 const SENSITIVITY_NAMES = { 60: 'Normal', 35: 'High', 90: 'Low' };
 const DOT_NAMES = { normal: 'Normal', large: 'Large' };
 
+/** The game a scored session played (Bullseye when it was saved before games existed); null when not scored. */
+function sessionGame(session) {
+  return session.scored ? summarizeSession(session).game : null;
+}
+
 /** Labels that must travel with a session wherever it is shown. */
 export function sessionTagsHtml(session) {
   const tags = [];
   if (session.simulated) tags.push('<span class="tag">Simulated</span>');
   if (!session.scored) tags.push('<span class="tag tag--plain">Not scored</span>');
+  const game = sessionGame(session);
+  if (game && game.id !== 'bullseye') tags.push(`<span class="tag tag--game">${gameLabel(game, getTarget(session.targetId ?? undefined))}</span>`);
   return tags.join('');
 }
 
-/** The three headline tiles. Score and accuracy show a dash when the session was not scored. */
+/**
+ * The three headline tiles. Score and accuracy show a dash when the session
+ * was not scored. In Ring hunt the third tile is the number of hits on the
+ * chosen ring, which is what that game is about.
+ */
 export function sessionStatsHtml(summary, label = 'Session summary') {
   const score = summary.scored ? summary.score : '–';
   const accuracy = summary.scored && summary.accuracyPct !== null ? `${summary.accuracyPct}%` : '–';
+  const third =
+    summary.game?.id === 'ring'
+      ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">On ring ${summary.game.ring}</span></div>`
+      : `<div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>`;
   return `
     <section class="stats" aria-label="${label}">
       <div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Hits</span></div>
       <div class="stat"><span class="stat__value">${score}</span><span class="stat__label">Score</span></div>
-      <div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>
+      ${third}
     </section>`;
 }
 
-/** Hits as target-overlay points. Hits beyond the drawing's edge are left out and counted. */
+/**
+ * Hits as target-overlay points. Hits beyond the drawing's edge are left out
+ * and counted. In a game with a goal ring, each point says whether it is on it.
+ */
 export function targetPoints(session) {
+  const target = getTarget(session.targetId ?? undefined);
+  const game = sessionGame(session);
   const inView = session.hits.filter((hit) => Math.hypot(hit.targetX, hit.targetY) <= 1.03);
-  return { points: inView.map((hit) => ({ x: hit.targetX, y: hit.targetY })), outside: session.hits.length - inView.length };
+  return {
+    points: inView.map((hit) => ({
+      x: hit.targetX,
+      y: hit.targetY,
+      onGoal: game?.id === 'ring' && judgeHit({ x: hit.targetX, y: hit.targetY }, target, game).zone === 'on',
+    })),
+    outside: session.hits.length - inView.length,
+    goalRing: game?.id === 'ring' ? game.ring : null,
+  };
 }
 
 /** The hit map card for a scored session, or a plain note for one that was not scored. */
@@ -58,12 +87,12 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
       </section>`;
   }
   const target = getTarget(session.targetId ?? undefined);
-  const { points, outside } = targetPoints(session);
+  const { points, outside, goalRing } = targetPoints(session);
   return `
     <section class="card">
       <div class="card__head"><h2 class="card__title">${title}</h2>${sessionTagsHtml(session)}</div>
-      ${targetOverlaySvg({ hits: points, target, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked` })}
-      ${targetLegendHtml}
+      ${targetOverlaySvg({ hits: points, target, goalRing, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
+      ${targetLegend({ goalRing })}
       ${outside ? `<p class="fine-print">${outside} hit${outside === 1 ? '' : 's'} landed outside the rings and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
     </section>`;
 }
@@ -77,12 +106,13 @@ function groupBasis(session) {
 }
 
 function hitRowsHtml(session) {
+  const target = getTarget(session.targetId ?? undefined);
+  const game = sessionGame(session);
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   return session.hits
     .map((hit, i) => {
       const where = session.scored
-        ? hit.score > 0
-          ? `Ring ${hit.score}`
-          : 'Outside the rings'
+        ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game), game, target))
         : `${Math.round(hit.x * 100)}% across, ${Math.round(hit.y * 100)}% down`;
       return `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td><td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>`;
     })
@@ -95,6 +125,7 @@ function hitRowsHtml(session) {
  */
 export function sessionSummaryHtml(session) {
   const summary = summarizeSession(session);
+  const target = getTarget(session.targetId ?? undefined);
   const lengths = flashLengths(session.hits);
   const group =
     summary.scored && summary.groupMm !== null
@@ -116,6 +147,17 @@ export function sessionSummaryHtml(session) {
         <div class="metric metric--wide"><dt>Started</dt><dd>${formatWhen(session.startedAt)}</dd></div>
         <div class="metric"><dt>Length</dt><dd>${formatClock(session.durationMs)}${session.pausedMs >= 1000 ? ` <small>plus ${formatClock(session.pausedMs)} paused</small>` : ''}</dd></div>
         <div class="metric"><dt>On the rings</dt><dd>${summary.scored ? `${summary.onTarget} of ${summary.hits}` : '–'}</dd></div>
+        ${
+          summary.scored
+            ? `<div class="metric metric--wide"><dt>Game</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
+            : ''
+        }
+        ${
+          summary.game?.id === 'ring'
+            ? `<div class="metric"><dt>On ring ${summary.game.ring}</dt><dd>${summary.onGoal} of ${summary.hits}</dd></div>
+               <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}${summary.accuracyPct !== null ? ` <small>${summary.accuracyPct}%</small>` : ''}</dd></div>`
+            : ''
+        }
         <div class="metric metric--wide"><dt>Group size</dt><dd>${group}</dd></div>
         ${
           session.notCounted

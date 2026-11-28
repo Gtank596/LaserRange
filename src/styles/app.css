@@ -1213,3 +1213,268 @@ details.card[open] > summary {
     break-inside: avoid;
   }
 }
+
+/* ---------- Games ---------- */
+
+.tag--game {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Room for a game's name beside the other labels: let the heading wrap. */
+.card__head:has(.tag--game) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* The ring a game is about: its band is filled, and the centre drawn plain. */
+.target__goal {
+  fill: rgba(99, 212, 175, 0.24);
+  stroke: var(--accent);
+  stroke-width: 1.1;
+}
+
+.target__bull--plain {
+  fill: none;
+  stroke: var(--ring);
+}
+
+/* A hit on the goal ring is a diamond with a light edge: told apart by shape. */
+.target__hit--goal {
+  stroke: var(--text);
+  stroke-width: 1.3;
+}
+
+.stat--goal {
+  border-color: var(--accent);
+}
+
+.goal-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: rgba(99, 212, 175, 0.12);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-line .icon {
+  color: var(--accent);
+}
+
+.goal-line strong {
+  font-size: 1.15em;
+}
+
+.goal-line.is-pulsing {
+  animation: goal-pulse 650ms ease-out;
+}
+
+@keyframes goal-pulse {
+  0% {
+    background: rgba(99, 212, 175, 0.55);
+    transform: scale(1.03);
+  }
+  100% {
+    background: rgba(99, 212, 175, 0.12);
+    transform: scale(1);
+  }
+}
+
+.game-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.game-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-tile.is-on {
+  border: 2px solid var(--accent);
+  /* One pixel less padding, so the thicker edge does not move the words. */
+  padding: calc(var(--space-3) - 1px);
+  background: rgba(99, 212, 175, 0.1);
+}
+
+.game-tile__glyph svg {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.glyph__ring {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+
+.glyph__goal {
+  fill: var(--accent);
+}
+
+.glyph__band {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3.4;
+}
+
+.game-tile__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.game-tile__text small {
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+
+.game-tile__mark {
+  width: 22px;
+  flex: none;
+  color: var(--accent);
+}
+
+.game-tile__mark .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pick__target {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pick__band {
+  fill: var(--surface);
+  stroke: var(--ring);
+  stroke-width: 0.8;
+  transition: fill 160ms ease;
+}
+
+.pick__band--near {
+  fill: rgba(99, 212, 175, 0.13);
+}
+
+.pick__band--on {
+  fill: rgba(99, 212, 175, 0.5);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.pick__number {
+  fill: var(--text-2);
+  font-size: 6.2px;
+  font-weight: 600;
+  dominant-baseline: central;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.pick__number--on {
+  fill: var(--text);
+  font-size: 7.4px;
+  font-weight: 800;
+}
+
+.pick__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.pick__step {
+  width: 56px;
+  min-height: var(--tap);
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.pick__value {
+  display: flex;
+  min-width: 5.5em;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.pick__value span {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pick__value strong {
+  color: var(--accent);
+  font-size: 2.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pick__points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick__points li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--text-2);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.pick__points strong {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.pick__points li:first-child {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-line.is-pulsing {
+    animation: none;
+  }
+}

@@ -2,6 +2,7 @@
 // sessions live in IndexedDB (sessions/store.js), not here.
 
 import { loadCalibration } from '../calibration/store.js';
+import { loadGame } from '../games/games.js';
 
 export const appState = {
   /**
@@ -22,7 +23,9 @@ export const appState = {
    * page load. Defaults are the everyday ones.
    * targetMode: 'auto' finds the printed target when the session starts,
    * 'saved' uses the corners placed by hand, 'none' counts hits without a target.
-   * @type {{ source: 'environment' | 'synthetic', redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none' }}
+   * game: which game the next session plays, and how it is set. This one is
+   * also remembered on the device (games/games.js).
+   * @type {{ source: 'environment' | 'synthetic', redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number } }}
    */
-  sessionOptions: { source: 'environment', redDelta: 60, dotLimit: 'normal', targetMode: 'auto' },
+  sessionOptions: { source: 'environment', redDelta: 60, dotLimit: 'normal', targetMode: 'auto', game: loadGame() },
 };

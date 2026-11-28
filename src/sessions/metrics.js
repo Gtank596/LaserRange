@@ -1,4 +1,4 @@
-import { summarizeHits } from '../calibration/scoring.js';
+import { cleanGame, scoreGame } from '../games/games.js';
 import { safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 
@@ -17,7 +17,8 @@ import { getTarget } from '../calibration/targets.js';
  * @property {number} y          position in the picture, 0-1 down
  * @property {number} [targetX]  position on the target (scored sessions only)
  * @property {number} [targetY]
- * @property {number} [score]    ring score, 0 when outside the rings (scored sessions only)
+ * @property {number} [score]    the ring it landed on (its Bullseye value), 0 when outside the rings (scored sessions only)
+ * @property {number} [points]   what the hit was worth in the session's game, when that is not Bullseye
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)
@@ -38,6 +39,7 @@ import { getTarget } from '../calibration/targets.js';
  * @property {string | null} targetId
  * @property {'found' | 'saved'} [calibratedBy]  how a scored session was lined up: target found by the app, or corners placed by hand
  * @property {number} [printScale]  how big the sheet printed: 0.95 when its 50 mm bar measured 47.5 mm. Absent means 1
+ * @property {{ id: string, ring?: number }} [game]  the game and how it was set (scored sessions; absent means Bullseye)
  * @property {{ redDelta: number, dotLimit: string }} settings
  * @property {Record<string, number>} [notCounted]  times something was seen and not counted, by reason (see sessions/skips.js)
  * @property {string} build
@@ -68,15 +70,18 @@ export function groupSizeMm(hits, target, printScale = 1) {
  * session was not scored.
  * "Accuracy" is points scored out of points possible for the hits that were
  * detected; it cannot account for anything the camera did not see.
- * @param {Pick<SessionRecord, 'hits' | 'scored' | 'targetId' | 'printScale'>} session
+ * In a game the score and accuracy follow the game's rules (see games/games.js).
+ * @param {Pick<SessionRecord, 'hits' | 'scored' | 'targetId' | 'printScale' | 'game'>} session
  */
-export function summarizeSession({ hits, scored, targetId, printScale }) {
+export function summarizeSession({ hits, scored, targetId, printScale, game }) {
   if (!scored) {
-    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null };
+    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, game: null };
   }
   const target = getTarget(targetId ?? undefined);
   const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY }));
-  const totals = summarizeHits(points, target);
+  // A session saved before games existed has no game: that is Bullseye.
+  const rules = cleanGame(game, target);
+  const totals = scoreGame(points, target, rules);
   return {
     hits: hits.length,
     scored: true,
@@ -86,6 +91,10 @@ export function summarizeSession({ hits, scored, targetId, printScale }) {
     groupMm: groupSizeMm(hits, target, safePrintScale(printScale)),
     /** Hits that landed inside the rings. */
     onTarget: hits.filter((hit) => hit.score > 0).length,
+    /** Hits on the chosen ring, in a game that has one; null otherwise. */
+    onGoal: totals.onGoal,
+    /** The game the totals were worked out for. */
+    game: rules,
   };
 }
 

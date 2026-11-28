@@ -1,0 +1,137 @@
+import { TEN_RING_TARGET } from '../calibration/scoring.js';
+import { cleanGame, GAMES, neighbourRings, RING_HUNT_POINTS } from '../games/games.js';
+import { icons } from './icons.js';
+import { ringBand, ringBandPath } from './targetOverlay.js';
+
+// The game picker on the session screen: two tiles to choose the game, and
+// for Ring hunt a target you tap to choose the ring (with - and + beside it,
+// which do the same thing for anyone who would rather not tap a thin ring).
+//
+// The picked ring, the rings next to it and the rest are told apart by their
+// numbers and by the points written on the rules line, not by colour alone.
+
+/** Small pictures for the game tiles. */
+const GLYPHS = {
+  bullseye: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6" class="glyph__ring"/><circle r="2.6" class="glyph__goal"/></svg>`,
+  ring: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6.2" class="glyph__band"/><circle r="2" class="glyph__ring"/></svg>`,
+};
+
+/** The target with one ring picked. Every ring carries its number. */
+function ringPickerSvg(ring, target) {
+  const near = neighbourRings(ring, target);
+  const bands = [];
+  const numbers = [];
+  for (let n = 1; n <= target.ringCount; n++) {
+    const state = n === ring ? ' pick__band--on' : near.includes(n) ? ' pick__band--near' : '';
+    bands.push(`<path class="pick__band${state}" fill-rule="evenodd" d="${ringBandPath(n, target)}"/>`);
+    const { outer, inner } = ringBand(n, target);
+    const mid = (outer + inner) / 2;
+    // Numbers run out to the right of the centre; the centre ring's number sits in the middle.
+    numbers.push(`<text class="pick__number${n === ring ? ' pick__number--on' : ''}" x="${inner === 0 ? 0 : mid.toFixed(1)}" y="0">${n}</text>`);
+  }
+  return `<svg class="pick__target" viewBox="-104 -104 208 208" role="img" aria-label="Target with ring ${ring} picked. Tap a ring to pick it.">${bands.join('')}${numbers.join('')}</svg>`;
+}
+
+function html(game, target, enabled) {
+  const tiles = Object.values(GAMES)
+    .map((item) => {
+      const on = item.id === game.id;
+      return `
+        <button class="game-tile${on ? ' is-on' : ''}" type="button" role="radio" aria-checked="${on}" data-game="${item.id}">
+          <span class="game-tile__glyph">${GLYPHS[item.id]}</span>
+          <span class="game-tile__text"><strong>${item.name}</strong><small>${item.tagline}</small></span>
+          <span class="game-tile__mark">${on ? icons.check : ''}</span>
+        </button>`;
+    })
+    .join('');
+
+  const p = RING_HUNT_POINTS;
+  const ringPart =
+    game.id === 'ring'
+      ? `
+      <div class="pick">
+        ${ringPickerSvg(game.ring, target)}
+        <div class="pick__stepper">
+          <button class="btn btn--secondary pick__step" type="button" data-step="-1" aria-label="One ring further out"${game.ring <= 1 ? ' disabled' : ''}>−</button>
+          <p class="pick__value" aria-live="polite"><span>Your ring</span><strong>${game.ring}</strong></p>
+          <button class="btn btn--secondary pick__step" type="button" data-step="1" aria-label="One ring further in"${game.ring >= target.ringCount ? ' disabled' : ''}>+</button>
+        </div>
+        <ul class="pick__points" aria-label="Points">
+          <li><strong>${p.on}</strong>on ring ${game.ring}</li>
+          <li><strong>${p.near}</strong>next to it</li>
+          <li><strong>${p.far}</strong>anywhere else</li>
+        </ul>
+        <p class="fine-print">Tap a ring on the target, or use − and +. A hit off the target scores 0.</p>
+      </div>`
+      : '';
+
+  return `
+    <div class="game-tiles" role="radiogroup" aria-label="Game">${tiles}</div>
+    ${enabled ? ringPart : `<p class="fine-print">Games need the target. Target is set to “No target: count only” under Detection settings, so hits will be counted but not scored.</p>`}`;
+}
+
+/**
+ * Draws the picker into `container` and keeps it up to date.
+ * @param {HTMLElement} container
+ * @param {object} options
+ * @param {unknown} options.game the game as set now
+ * @param {{ ringCount: number }} [options.target]
+ * @param {boolean} [options.enabled] false when the session will not use a target
+ * @param {(game: { id: string, ring?: number }) => void} options.onChange called with every new choice
+ * @returns {{ set(game: unknown, enabled?: boolean): void }}
+ */
+export function mountGamePicker(container, { game, target = TEN_RING_TARGET, enabled = true, onChange }) {
+  let current = cleanGame(game, target);
+  let active = enabled;
+  /** The ring last picked, kept while Bullseye is selected so switching back does not lose it. */
+  let lastRing = current.id === 'ring' ? current.ring : null;
+
+  const render = () => {
+    container.innerHTML = html(current, target, active);
+  };
+
+  const choose = (next) => {
+    current = cleanGame(next, target);
+    if (current.id === 'ring') lastRing = current.ring;
+    render();
+    onChange(current);
+  };
+
+  container.addEventListener('click', (event) => {
+    const el = /** @type {Element} */ (event.target);
+    const tile = el.closest('[data-game]');
+    if (tile) {
+      const id = tile.getAttribute('data-game');
+      if (id !== current.id) choose(id === 'ring' ? { id, ring: lastRing ?? undefined } : { id });
+      // Rendering replaced the tile: put the focus back on the one now selected.
+      container.querySelector(`[data-game="${id}"]`)?.focus();
+      return;
+    }
+    const step = el.closest('[data-step]');
+    if (step && current.id === 'ring') {
+      const direction = Number(step.getAttribute('data-step'));
+      choose({ id: 'ring', ring: current.ring + direction });
+      const again = container.querySelector(`[data-step="${direction}"]`);
+      (again && !again.disabled ? again : container.querySelector('.pick__step:not([disabled])'))?.focus();
+      return;
+    }
+    const svg = el.closest('.pick__target');
+    if (svg && current.id === 'ring') {
+      // Which ring is under the finger: by distance from the centre, so a tap
+      // need not land exactly on a thin band.
+      const box = svg.getBoundingClientRect();
+      const half = box.width / 2;
+      const r = Math.hypot(event.clientX - (box.left + half), event.clientY - (box.top + box.height / 2)) / (half * (100 / 104));
+      if (r <= 1) choose({ id: 'ring', ring: target.ringCount - Math.min(target.ringCount - 1, Math.floor(r * target.ringCount)) });
+    }
+  });
+
+  render();
+  return {
+    set(next, nextEnabled = active) {
+      current = cleanGame(next, target);
+      active = nextEnabled;
+      render();
+    },
+  };
+}

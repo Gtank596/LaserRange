@@ -176,3 +176,36 @@ describe('the session clock', () => {
     expect(clock.elapsed(1500)).toBe(500);
   });
 });
+
+describe('games in the trend charts', () => {
+  const at = (day, extra = {}) => ({
+    id: `g${day}`,
+    startedAt: `2026-12-${String(day).padStart(2, '0')}T10:00:00.000Z`,
+    simulated: false,
+    scored: true,
+    targetId: null,
+    durationMs: 60000,
+    hits: [
+      { targetX: 0.55, targetY: 0, score: 5 },
+      { targetX: 0.05, targetY: 0, score: 10 },
+    ],
+    ...extra,
+  });
+
+  it('keeps another game out of the accuracy chart, and says how many', () => {
+    const sessions = [at(1), at(2), at(3, { game: { id: 'ring', ring: 5 } }), at(4, { game: { id: 'bullseye' } })];
+    const accuracy = buildTrends(sessions).trends.find((trend) => trend.key === 'accuracy');
+    expect(accuracy.points.map((p) => p.id)).toEqual(['g1', 'g2', 'g4']);
+    expect(accuracy.points.map((p) => p.value)).toEqual([75, 75, 75]);
+    expect(accuracy.games).toBe(1);
+    expect(accuracy.left).toBe(0);
+  });
+
+  it('still counts a game session’s hits and group size', () => {
+    const sessions = [at(1), at(2, { game: { id: 'ring', ring: 5 } })];
+    const { trends } = buildTrends(sessions);
+    expect(trends.find((trend) => trend.key === 'hits').points).toHaveLength(2);
+    expect(trends.find((trend) => trend.key === 'group').points).toHaveLength(2);
+    expect(trends.find((trend) => trend.key === 'accuracy')).toBeUndefined();
+  });
+});

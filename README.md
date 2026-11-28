@@ -44,6 +44,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
+| Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser only. **Not run on the phone. Whether the app places a dot accurately enough to tell one ring from the next has not been measured** |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
@@ -488,6 +489,32 @@ Message, From; kept on the device only) and a **QR code for the app's address**.
   a desktop browser (card 101.6 × 152.4 mm, code 49 mm across), which is not the same as a printer. The printed
   code has not been scanned with an iPhone. Do both before the card is wrapped.
 
+## Games
+
+A game is a way of scoring the same hits on the same target. It never changes what the camera detects or where
+a hit is placed: it takes the ring a hit landed on and decides what that is worth. The game is chosen at the
+top of the session screen and remembered on the device.
+
+- **Bullseye** is the ordinary one: the ring's own value, 10 in the centre down to 1.
+- **Ring hunt**: pick a ring, by tapping it on the target or with − and +. A hit on that ring scores 10, a hit
+  on a ring next to it 5, anywhere else on the target 3, and off the target 0. The centre is worth only 3
+  unless it is the ring picked or next to it. The target shows the picked ring filled in; a hit on it is drawn
+  as a diamond, and the third headline number is the count of hits on the ring.
+- A ring is named by its Bullseye value: "ring 5" is the ring that scores 5 in Bullseye. On the printed sheet
+  each ring is 8 mm wide.
+- A saved session keeps its game and how it was set (`game: { id: 'ring', ring: 5 }`), and each hit keeps its
+  place on the target and the ring it landed on (`score`), plus what it was worth in the game (`points`) when
+  the game is not Bullseye. A session saved before games existed has no `game` and is read as Bullseye.
+- History's accuracy chart uses Bullseye sessions only, and says how many sessions of another game it left
+  out: a percentage under different rules does not belong on the same line. Hits per session and group size
+  use every session.
+- Without a target ("No target: count only", or when the target is not found and Count only is chosen) there
+  is no game: hits are only counted.
+- Adding a game means adding it to `src/games/games.js` (its rules, its words) and, if it needs a setting, to
+  the picker in `src/ui/gamePicker.js`. Games work from ring numbers, so they carry over to other ring targets.
+- **Not verified:** nothing here has run on the phone. Ring hunt asks more of hit placement than Bullseye
+  does, since one ring is 8 mm wide, and placement has never been checked against a known aim point.
+
 ## How detection works
 
 Each frame is shrunk to 320 pixels wide and compared with a slowly updating memory of the scene. Nothing is
@@ -600,6 +627,8 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
+- **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. How far the app's
+  placement of a dot is from where the dot really was has not been measured.
 - **The printed QR code.** Read back on a desktop from screenshots, never from paper and never by a phone.
 - **Hardware.** The camera sees the cartridge's flash (one run, set off by finger). How many flashes it misses, and how the app
   behaves in the setup it will really be used in, are unverified. The app never claims a firearm is safe or
@@ -617,12 +646,13 @@ src/
   app/                  router, shared state, build label, wake lock, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
+  games/                games: what a hit is worth under each game's rules, and the remembered choice
   calibration/          perspective mapping, finding the printed square in a picture, target definitions and printable sheet, print scale, ring scoring, saved calibration
   sessions/             session records and totals, the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
   guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines
   pwa/                  service worker template, the build step that fills it in, registration
   simulation/           test-pattern video source, synthetic frames for tests, illustrative exposure model
-  ui/                   icons, target overlay, session summary, trend charts
+  ui/                   icons, target overlay, game picker, session summary, trend charts
   styles/               design tokens and app styles
 ```
 
@@ -631,9 +661,11 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 
 ## Scoring definitions (open to change)
 
-- **Score**: sum of ring values, 10 at the centre down to 1 at the outer ring; a hit on a line gets the higher ring.
-- **Accuracy**: points scored / points possible for the hits that were detected. It cannot account for shots the
-  camera never saw.
+- **Score**: in Bullseye, the sum of ring values, 10 at the centre down to 1 at the outer ring. In Ring hunt,
+  10 for a hit on the picked ring, 5 on a ring next to it, 3 elsewhere on the target, 0 off it. A hit on a line
+  gets the higher ring in both.
+- **Accuracy**: points scored / points possible for the hits that were detected, under the session's game. It
+  cannot account for shots the camera never saw.
 - **Group size**: the widest distance between any two hits, in millimetres, taken from the target's printed size.
   It is right if the sheet printed at 100%, or if the check bar's measured length was entered on the print screen
   before the session (each scored session keeps the print scale it was run with).
@@ -643,8 +675,8 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 - **Length and hit times**: time spent watching. Pauses are left out of both, and the total time paused is
   saved separately.
 - **Trend charts**: one point per saved session, oldest on the left, each chart on its own scale starting at
-  zero. Simulated sessions are left out; accuracy and group size use scored sessions only; a chart needs two
-  sessions; the latest 20 are drawn.
+  zero. Simulated sessions are left out; accuracy and group size use scored sessions only, and accuracy uses
+  Bullseye sessions only; a chart needs two sessions; the latest 20 are drawn.
 - A session is saved automatically when it ends with at least one hit, and can be deleted afterwards. A session
   with no hits is not saved.
 

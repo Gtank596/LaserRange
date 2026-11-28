@@ -38,6 +38,7 @@ export function trendCardHtml(trend) {
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${p.cx.toFixed(1)} ${p.cy.toFixed(1)}`).join(' ');
   const notes = [trend.note];
   if (trend.points.length >= TREND_LIMIT) notes.push(`Only the latest ${TREND_LIMIT} are drawn.`);
+  if (trend.games > 0) notes.push(`${sessionsWord(trend.games)} of another game ${trend.games === 1 ? 'is' : 'are'} not in this chart: games score differently.`);
   if (trend.left > 0) notes.push(`${sessionsWord(trend.left)} without ${trend.key === 'group' ? 'two scored hits' : 'a target calibration'} ${trend.left === 1 ? 'is' : 'are'} not in this chart.`);
 
   return `
