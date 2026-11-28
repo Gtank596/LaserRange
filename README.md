@@ -10,8 +10,9 @@ stays quiet on a still real camera. With an LED test light, the app on the phone
 100 ms, and in a sweep of shorter ones every flash from 50 ms down to 5 ms and 19 of 20 at 2 ms, with no false
 hits (one run each; see "First real flashes" and "Short flashes"). An LED is not the laser. The laser cartridge
 has now been tried once (Nov 28), set off by pressing it with a finger and not in a firearm: the app counted 52 flashes and placed them on the target, but how many
-flashes were fired was not recorded, so nothing is known yet about misses (see "The first run with the laser
-cartridge"). Target calibration and ring scoring
+flashes were fired was not recorded (see "The first run with the laser cartridge"). In a second, counted run
+the same day, also by finger, 8 flashes were fired and 8 counted, each placed where Gabriel saw it land (see
+"The first counted cartridge run"). Target calibration and ring scoring
 work on the test pattern. On the printed sheet, the app found the square and lined itself up at the first try
 (one sheet, one setup, Nov 28); a session now does this by itself every time it starts. Live sessions, on-device saving and
 History are built. Two sessions have been run on the phone against the LED sweep, the second one with no
@@ -44,7 +45,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
-| Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser only. **Not run on the phone. Whether the app places a dot accurately enough to tell one ring from the next has not been measured** |
+| Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
@@ -459,8 +460,33 @@ so this run says what the app counted and nothing about what it missed.
 - Not known from this run: how many flashes were missed or refused; whether positions are right (there was no
   known aim point); the dot's size in the picture; behaviour at another distance or in other light.
 
-Still unknown: how many cartridge flashes go uncounted, and why; how long the flash lasts when the cartridge is
-used in a firearm (the lit times here are finger presses); flashes under 2 ms.
+### The first counted cartridge run
+
+Nov 28, 2026 (23:48 UTC), build `5662def`, iPhone, the printed sheet. Game Ring hunt on ring 5, Source Rear
+camera, Sensitivity Normal, Dot size limit Normal, Target found automatically. The cartridge was pressed by
+finger again, not used in a firearm. 30 seconds. Exported from History. This is the first run on the phone of
+the changes made after the first cartridge run, of the "seen but not counted" tally, and of games.
+
+- **8 flashes fired, 8 counted.** The count of flashes fired is Gabriel's. The tally of things seen and not
+  counted is zero for every reason: nothing was refused.
+- **Every hit was where the dot landed**, by Gabriel's report: he checked each one against the ring the dot was
+  on. The hits were on rings 2, 1, 1, 5, 3, 5, 4 and 5; Ring hunt scored them 47 of 80 with 3 on the picked
+  ring. This is a check by eye of eight hits, to the nearest ring (8 mm), not a measurement of the error in
+  millimetres.
+- **Flash length:** 300 to 400 ms, typically about 320 ms (19 to 25 frames). All of them long, which fits the
+  light staying on for as long as the finger presses. One was 400 ms, at the edge of the old 400 ms limit, so
+  raising it to 1000 ms was needed for presses like these.
+- **The dot moves while it is lit:** by up to 3% of the picture, which in this setup is roughly 12 mm on the
+  paper, a ring and a half. So placing a hit where the dot first appeared, not at the average, is what kept
+  these on the right ring. (Rough figure: it converts a share of the picture to millimetres using this run's
+  own hits.)
+- Signal was "strong" for all eight.
+- The session was saved with a print scale of 95.2% again, from the bar measurement stored on the phone.
+- Still one setup, one distance, one light, eight flashes.
+
+Still unknown: how long the flash lasts when the cartridge is used in a firearm (every lit time so far is a
+finger press), and whether such a flash is caught as reliably; the miss rate over more than eight flashes;
+flashes under 2 ms.
 
 ## The dashboard, Dev settings and the gift card
 
@@ -512,8 +538,9 @@ top of the session screen and remembered on the device.
   is no game: hits are only counted.
 - Adding a game means adding it to `src/games/games.js` (its rules, its words) and, if it needs a setting, to
   the picker in `src/ui/gamePicker.js`. Games work from ring numbers, so they carry over to other ring targets.
-- **Not verified:** nothing here has run on the phone. Ring hunt asks more of hit placement than Bullseye
-  does, since one ring is 8 mm wide, and placement has never been checked against a known aim point.
+- **Run once on the phone** (see "The first counted cartridge run"): 8 of 8 flashes counted, each on the ring
+  Gabriel saw it land on. Ring hunt asks more of hit placement than Bullseye does, since one ring is 8 mm
+  wide; that one run is all the evidence so far that placement is good enough for it.
 
 ## How detection works
 
@@ -627,8 +654,9 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
-- **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. How far the app's
-  placement of a dot is from where the dot really was has not been measured.
+- **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. In one run of
+  eight hits every hit was on the ring Gabriel saw it land on. The error in millimetres has not been measured,
+  nor placement at another distance or angle.
 - **The printed QR code.** Read back on a desktop from screenshots, never from paper and never by a phone.
 - **Hardware.** The camera sees the cartridge's flash (one run, set off by finger). How many flashes it misses, and how the app
   behaves in the setup it will really be used in, are unverified. The app never claims a firearm is safe or
