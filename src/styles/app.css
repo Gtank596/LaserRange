@@ -1081,8 +1081,8 @@ details.card[open] > summary {
   }
 }
 
-/* ---------- Paper: the guide and the gift card ---------- */
-/* Both are drawn as white paper on screen, so what is read is what prints. */
+/* ---------- Paper: the gift card ---------- */
+/* Drawn as white card on screen, so what is seen is what prints. */
 
 .paper-screen .no-print {
   display: flex;
@@ -1108,156 +1108,10 @@ details.card[open] > summary {
   gap: var(--space-3);
 }
 
-.paper {
-  padding: var(--space-4);
-  border-radius: var(--radius-s);
-  background: #fff;
-  color: #16212b;
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
-.guide {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1em;
-}
-
-.guide section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45em;
-  break-inside: avoid;
-}
-
-.guide__brand {
-  color: #285d51;
-  font-size: 0.75em;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-
-.guide h1 {
-  font-size: 1.7em;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.guide h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  padding-bottom: 0.2em;
-  border-bottom: 1px solid #c9d3d9;
-  font-size: 1.08em;
-  font-weight: 700;
-}
-
-.guide h2 span {
-  display: inline-grid;
-  width: 1.5em;
-  height: 1.5em;
-  flex: none;
-  border-radius: 50%;
-  background: #285d51;
-  color: #fff;
-  font-size: 0.85em;
-  place-items: center;
-}
-
-.guide ol,
-.guide ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25em;
-  margin: 0;
-  padding-left: 1.35em;
-}
-
-.guide ol {
-  list-style: decimal;
-}
-
-.guide ul {
-  list-style: disc;
-}
-
-.guide dl {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3em;
-  margin: 0;
-}
-
-.guide dl > div {
-  display: grid;
-  grid-template-columns: 6.5em 1fr;
-  gap: 0.8em;
-}
-
-.guide dl.guide__fixes > div {
-  grid-template-columns: 1fr;
-  gap: 0;
-}
-
-.guide dt {
-  font-weight: 700;
-}
-
-.guide dd {
-  margin: 0;
-}
-
-.guide__note {
-  color: #45535e;
-  font-size: 0.93em;
-}
-
-.guide__with-code {
-  display: flex;
-  align-items: flex-start;
-  gap: 1em;
-}
-
-.guide__with-code ol {
-  flex: 1;
-}
-
-.guide__code {
-  display: flex;
-  width: 34mm;
-  flex: none;
-  flex-direction: column;
-  gap: 0.2em;
-  margin: 0;
-}
-
-.guide__code figcaption {
-  font-size: 0.6em;
-  text-align: center;
-  white-space: nowrap;
-}
-
 .qr {
   display: block;
   width: 100%;
   height: auto;
-}
-
-.guide__safety {
-  padding: 0.7em 0.9em;
-  border: 2px solid #16212b;
-  border-radius: 6px;
-}
-
-.guide__safety h2 {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.guide__foot {
-  color: #6a7781;
-  font-size: 0.75em;
 }
 
 /* The card keeps its 2:3 shape at any width; every size inside it is a share
@@ -1351,22 +1205,6 @@ details.card[open] > summary {
 }
 
 @media print {
-  .paper {
-    padding: 0;
-    border-radius: 0;
-    font-size: 10pt;
-  }
-
-  /* Plain blocks, not a flex column: browsers split blocks across pages more
-     dependably, and each section stays whole. */
-  .guide {
-    display: block;
-  }
-
-  .guide > * + * {
-    margin-top: 1.1em;
-  }
-
   .gift-card {
     width: 101.6mm;
     border-radius: 0;

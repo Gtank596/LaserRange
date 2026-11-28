@@ -24,7 +24,7 @@ function brightnessWord(meanLuma) {
 export function cameraScreen(root) {
   root.innerHTML = `
     <main class="screen">
-      <header class="app-bar"><a class="back-link" href="#/">${icons.back}Home</a></header>
+      <header class="app-bar"><a class="back-link" href="#/dev">${icons.back}Dev settings</a></header>
       <h1 class="screen-title">Camera check</h1>
       <p class="lede">Measures how fast frames really arrive on this device. Nothing is recorded or uploaded.</p>
 

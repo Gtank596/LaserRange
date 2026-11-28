@@ -1,5 +1,5 @@
-// A small QR code maker, so the printed guide and the card can carry the app's
-// address without a library or a connection.
+// A small QR code maker, so the printed gift card can carry the app's address
+// without a library or a connection.
 //
 // Scope: text as bytes (UTF-8), error correction level M (about 15% of the code
 // can be damaged), versions 1 to 10 (up to 213 bytes). That is far more than a
@@ -14,7 +14,7 @@
 //     from one of the "remainder" modules in versions 2 to 6: those carry no
 //     data, and this file leaves them at zero as the standard says.
 //   - The code for the app's address was read back by OpenCV's reader at three
-//     sizes, and again rotated and blurred.
+//     sizes, again rotated and blurred, and from screenshots of the card.
 // The unit tests pin the code for the app's address, so a later change that
 // alters the output is noticed. None of this replaces trying the printed code
 // with the phone that will scan it.

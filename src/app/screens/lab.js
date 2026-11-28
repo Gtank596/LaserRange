@@ -50,7 +50,7 @@ const IGNORED_TEXT = {
 export function labScreen(root) {
   root.innerHTML = `
     <main class="screen">
-      <header class="app-bar"><a class="back-link" href="#/">${icons.back}Home</a></header>
+      <header class="app-bar"><a class="back-link" href="#/dev">${icons.back}Dev settings</a></header>
       <h1 class="screen-title">Detection lab</h1>
       <p class="lede">Looks for brief red flashes in the video and reports each one once. On the test pattern it also checks itself against the flashes it drew.</p>
 

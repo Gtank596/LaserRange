@@ -42,7 +42,9 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Trend charts in History: accuracy, group size and hits per session, oldest to newest, simulated sessions left out | Built; 13 unit tests on which sessions go into which chart and where the points are drawn. Checked in a desktop browser with made-up records, since removed. **Not seen on the iPhone, and never with real scored sessions** |
 | Offline use: a service worker keeps a copy of each build on the device; opening the app asks the network first and falls back to the saved copy; the home screen shows whether a copy is saved | Built; 5 unit tests on how the file list is made. In a desktop browser with the server switched off, the built app reloaded, ran and saved a test-pattern session, and showed History. On the iPhone it was reported working, and a camera session was run and saved with no connection (see "A session with no connection") |
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
-| Guide (setup and use, to read or print) and a 4 × 6 in gift card, both carrying a QR code that opens the app | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
+| Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
+| Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
+| In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
 
@@ -62,7 +64,7 @@ npm run build      # production build into dist/
 
 Every push to `main` runs the tests, builds, and publishes here through GitHub Actions
 (`.github/workflows/deploy.yml`). This is the simplest way to test on the iPhone: open the address in Safari, go to
-**Camera check**, press **Start camera**, hold still for ~10 seconds, then **Copy report**.
+**Dev settings**, then **Camera check**, press **Start camera**, hold still for ~10 seconds, then **Copy report**.
 
 ## Testing on the iPhone from the local dev server (optional)
 
@@ -75,7 +77,7 @@ Browsers only allow camera access on `https://` pages (or `localhost`), so the p
    networks for the phone to connect.
 4. On the iPhone, open the `https://` Network address in Safari. The certificate is self-signed, so Safari warns
    that the connection is not private: choose **Show Details**, then **visit this website**.
-5. Open **Camera check**, press **Start camera**, allow the camera, hold still for ~10 seconds, then
+5. Open **Dev settings**, then **Camera check**, press **Start camera**, allow the camera, hold still for ~10 seconds, then
    **Copy report** and save the text.
 
 Not yet verified on a real iPhone: that Safari grants the camera after the certificate warning is accepted. If it
@@ -459,27 +461,32 @@ so this run says what the app counted and nothing about what it missed.
 Still unknown: how many cartridge flashes go uncounted, and why; how long the flash lasts when the cartridge is
 used in a firearm (the lit times here are finger presses); flashes under 2 ms.
 
-## The guide and the gift card
+## The dashboard, Dev settings and the gift card
 
-Home > Guide is a quick guide to read on the phone or print (about two pages): getting the app onto the
-iPhone, printing and mounting the target, setting up the phone, running a session, what the numbers mean, what
-to do when something is not working, the safety notes, and a plain account of what has and has not been tested.
-From it, Gift card is a 4 × 6 inch card to print and cut out, with three lines that can be changed (For,
-Message, From; kept on the device only).
+The dashboard carries only what a session needs: Start session, History, Print the target, and Welcome and
+safety. The first-run welcome goes straight to the dashboard on **I understand**.
 
-- Both carry a **QR code for the app's address**. A copy of the app opened from a public https address prints
-  its own address; a development copy prints the published one, `https://gtank596.github.io/LaserRange/`.
+**Dev settings** (bottom of the dashboard) holds the tools used to build and test the app: the camera check, the
+detection lab, and the gift card. The hope is that the person the app is for never needs any of them.
+
+There is no guide in the app. A printable quick guide was built on Nov 28 and removed the same day: Gabriel
+will be there to show how the app works, and an in-app tutorial is planned for when the rest of the app is
+done. The guide's text is in the Git history (`src/app/screens/guide.js`, commit `e6c5168`) if it is useful for
+the tutorial.
+
+The **gift card** is a 4 × 6 inch card to print and cut out, with three lines that can be changed (For,
+Message, From; kept on the device only) and a **QR code for the app's address**.
+
+- A copy of the app opened from a public https address prints its own address; a development copy prints the
+  published one, `https://gtank596.github.io/LaserRange/`.
 - The QR code is made by the app itself (`src/guide/qr.js`), with no library and no connection.
 - **How the code was checked** (Nov 28, on a desktop): 41 codes across all the sizes the maker supports were
   compared module by module with the ones OpenCV's encoder makes; they match, apart from a module that carries
   no data. The code for the app's address was read back by OpenCV's reader from the bare pattern and from
-  screenshots of the guide and the card as the browser draws them.
+  screenshots of the card as the browser draws it.
 - **Not checked:** nothing has been printed. The print layout was looked at by switching the print styles on in
-  a desktop browser (card 101.6 × 152.4 mm, code 49 mm across; the guide about one and a half Letter pages),
-  which is not the same as a printer. The printed code has not been scanned with an iPhone. Do both before the
-  card is wrapped.
-- The guide describes the app's screens by the words on their buttons. When those change, the guide has to be
-  read against them again (`src/app/screens/guide.js`).
+  a desktop browser (card 101.6 × 152.4 mm, code 49 mm across), which is not the same as a printer. The printed
+  code has not been scanned with an iPhone. Do both before the card is wrapped.
 
 ## How detection works
 
@@ -607,12 +614,12 @@ public/                 manifest and icons (PNG icons generated by scripts/make-
 scripts/make-icons.mjs  dependency-free icon generator: npm run icons
 src/
   main.js               entry: routes -> screens
-  app/                  router, shared state, build label, wake lock, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, guide, card, camera, lab)
+  app/                  router, shared state, build label, wake lock, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
   calibration/          perspective mapping, finding the printed square in a picture, target definitions and printable sheet, print scale, ring scoring, saved calibration
   sessions/             session records and totals, the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
-  guide/                QR code maker, the address the code points at, the gift card's editable lines
+  guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines
   pwa/                  service worker template, the build step that fills it in, registration
   simulation/           test-pattern video source, synthetic frames for tests, illustrative exposure model
   ui/                   icons, target overlay, session summary, trend charts
@@ -650,5 +657,6 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 5. ~~Arduino LED fixture~~: built; 30 of 30 flashes of 100 ms and 122 of 123 in the short-flash sweep counted (a dot-sized light still to run)
 6. Real pipeline: detection on camera frames, thresholds, measured hit/miss rates (**go/no-go Dec 5**)
 7. ~~Sessions, IndexedDB, history, trend charts, pause, offline service worker~~ (a scored session, pause and
-   the charts still to try on the phone), ~~first-run welcome with the safety reminder~~, ~~printable guide
-   and QR card~~ (still to print, and the printed code still to scan with the phone)
+   the charts still to try on the phone), ~~first-run welcome with the safety reminder~~, ~~QR gift card~~ (still to
+   print, and the printed code still to scan with the phone). The printable guide was built and removed; an
+   in-app tutorial takes its place and is still to build

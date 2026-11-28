@@ -6,8 +6,8 @@ import { icons } from '../../ui/icons.js';
 // The gift card: a 4 x 6 inch card to print and cut out, with the code that
 // opens the app and three lines that can be changed before printing.
 //
-// The card makes no claim about what the app can do; the guide carries the
-// account of what has and has not been tested, and the safety notes.
+// The card makes no claim about what the app can do. The safety notes are in
+// the app's welcome, which is shown before anything else on first use.
 
 const CARD_TARGET = `
   <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
@@ -23,7 +23,7 @@ export function cardScreen(root) {
   root.innerHTML = `
     <main class="screen paper-screen">
       <div class="no-print">
-        <header class="app-bar"><a class="back-link" href="#/guide">${icons.back}Guide</a></header>
+        <header class="app-bar"><a class="back-link" href="#/dev">${icons.back}Dev settings</a></header>
         <h1 class="screen-title">Gift card</h1>
         <p class="lede">A card to give with the cartridge. Scanning its code with the iPhone camera opens the app.</p>
 

@@ -2,10 +2,10 @@ import { icons } from '../../ui/icons.js';
 import { navigate } from '../router.js';
 import { hasSeenWelcome, markWelcomeSeen } from '../welcome.js';
 
-// The first-run welcome: what the app does, the safety reminder, and what to
-// expect from the camera permission prompt. Shown before anything else until
-// it has been acknowledged on this device, and reachable from the dashboard
-// afterwards.
+// The first-run welcome: what the app does and the safety reminder. Shown
+// before anything else until it has been acknowledged on this device, and
+// reachable from the dashboard afterwards. "I understand" goes straight to the
+// dashboard.
 //
 // The safety wording is deliberately narrow. The app cannot know anything
 // about a firearm, so it never says or implies that one is safe or unloaded,
@@ -42,39 +42,24 @@ export function welcomeScreen(root) {
 
       <div class="stack" id="w-ack" ${firstRun ? '' : 'hidden'}>
         <button class="btn btn--primary btn--block" id="w-understand" type="button">${icons.check}I understand</button>
-        <p class="fine-print">You can read this again at any time from the dashboard.</p>
+        <p class="fine-print">You can read this again at any time from the dashboard. The first time you start a session, the phone asks whether LaserRange may use the camera: choose Allow.</p>
       </div>
 
-      <div class="stack" id="w-next" ${firstRun ? 'hidden' : ''}>
-        <section class="card" aria-labelledby="w-camera-title">
-          <div class="card__head"><h2 class="card__title" id="w-camera-title">The camera</h2></div>
-          <p>The first time you start a session or a camera check, the phone asks whether LaserRange may use the camera. Choose Allow. If the camera is refused, the app explains what to do.</p>
-        </section>
-        <p class="banner" id="w-storage" role="note" hidden>${icons.info}<span>This browser would not save that you have read this, so it will be shown again next time. Private browsing can cause this.</span></p>
-        <div class="actions">
-          <a class="btn btn--primary" href="#/camera">${icons.camera}Camera check</a>
-          <a class="btn btn--secondary" href="#/" id="w-home">Dashboard</a>
-        </div>
+      <div class="stack" id="w-unsaved" hidden>
+        <p class="banner" role="note">${icons.info}<span>This browser would not save that you have read this, so it will be shown again next time. Private browsing can cause this.</span></p>
+        <button class="btn btn--primary btn--block" id="w-continue" type="button">Continue</button>
       </div>
     </main>`;
 
-  const understand = root.querySelector('#w-understand');
-  understand.addEventListener('click', () => {
-    const stored = markWelcomeSeen();
-    root.querySelector('#w-ack').hidden = true;
-    root.querySelector('#w-next').hidden = false;
-    root.querySelector('#w-storage').hidden = stored;
-    root.querySelector('#w-camera-title').scrollIntoView({ block: 'center' });
-  });
-
   // On the first run this screen is shown whatever the address is, so a plain
   // link to the dashboard might not change the address. Ask the router instead.
-  root.querySelector('#w-home').addEventListener('click', (event) => {
-    event.preventDefault();
-    navigate('#/');
+  const toDashboard = () => navigate('#/');
+
+  root.querySelector('#w-understand').addEventListener('click', () => {
+    if (markWelcomeSeen()) return toDashboard();
+    // Not saved: say so once before moving on.
+    root.querySelector('#w-ack').hidden = true;
+    root.querySelector('#w-unsaved').hidden = false;
   });
-  root.querySelector('a[href="#/camera"]').addEventListener('click', (event) => {
-    event.preventDefault();
-    navigate('#/camera');
-  });
+  root.querySelector('#w-continue').addEventListener('click', toDashboard);
 }

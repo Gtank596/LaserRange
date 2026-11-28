@@ -7,7 +7,6 @@ import { formatWhen, sessionMapHtml, sessionStatsHtml } from '../../ui/sessionVi
 import { targetLegendHtml, targetOverlaySvg } from '../../ui/targetOverlay.js';
 import { offlineState, onOfflineReady } from '../../pwa/register.js';
 import { attachBuildFooter, buildFooterHtml } from '../build.js';
-import { appState } from '../state.js';
 
 /** The dashboard before any session has been saved: sample data, labeled as such. */
 function sampleHtml() {
@@ -46,13 +45,6 @@ function latestHtml(session) {
 }
 
 export function homeScreen(root) {
-  const check = appState.cameraCheck;
-
-  // Readiness chips show real state.
-  const cameraChip = check
-    ? `<li class="chip chip--ok">${icons.check}Camera checked · ${check.observedFps ? `${check.observedFps.toFixed(0)} fps observed` : 'no frame rate yet'}</li>`
-    : `<li class="chip">${icons.circle}Camera not checked</li>`;
-
   root.innerHTML = `
     <main class="screen">
       <header class="app-bar">
@@ -63,7 +55,6 @@ export function homeScreen(root) {
       <div class="stack" id="home-summary" aria-live="polite"></div>
 
       <ul class="readiness" aria-label="Readiness">
-        ${cameraChip}
         <li class="chip" id="home-offline" hidden></li>
       </ul>
 
@@ -78,27 +69,15 @@ export function homeScreen(root) {
         ${icons.forward}
       </a>
 
-      <a class="row-link" href="#/guide">
-        ${icons.book}
-        <span class="row-link__text">Guide<small>Setup and use, to read or print, and a gift card</small></span>
-        ${icons.forward}
-      </a>
-
-      <a class="row-link" href="#/camera">
-        ${icons.camera}
-        <span class="row-link__text">Camera check<small>Measure real frame timing on this device</small></span>
-        ${icons.forward}
-      </a>
-
-      <a class="row-link" href="#/lab">
-        ${icons.pulse}
-        <span class="row-link__text">Detection lab<small>Try flash detection and read its measurements</small></span>
-        ${icons.forward}
-      </a>
-
       <a class="row-link" href="#/welcome">
         ${icons.info}
         <span class="row-link__text">Welcome and safety<small>What the app does, and the safety reminder</small></span>
+        ${icons.forward}
+      </a>
+
+      <a class="row-link" href="#/dev">
+        ${icons.flask}
+        <span class="row-link__text">Dev settings<small>Camera check, detection lab and the gift card</small></span>
         ${icons.forward}
       </a>
 
