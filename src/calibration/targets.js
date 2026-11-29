@@ -257,8 +257,9 @@ function ringArt(target) {
     rings.push(`<circle r="${r}" fill="none" stroke="#333" stroke-width="${k % 2 === 0 ? 0.5 : 0.3}"/>`);
     const score = target.ringCount - k + 1;
     if (score < target.ringCount) {
-      labels.push(`<text x="${r - step / 2}" y="1.2" text-anchor="middle">${score}</text>`);
-      labels.push(`<text x="0" y="${-r + step / 2 + 1.2}" text-anchor="middle">${score}</text>`);
+      // Beside the cross lines, not on them: just above the level line, just right of the upright one.
+      labels.push(`<text x="${r - step / 2}" y="-1.3" text-anchor="middle">${score}</text>`);
+      labels.push(`<text x="2.9" y="${-r + step / 2 + 1.2}" text-anchor="middle">${score}</text>`);
     }
   }
   const R = target.outerRingRadiusMm;
