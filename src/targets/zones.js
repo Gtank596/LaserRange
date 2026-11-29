@@ -67,6 +67,10 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
   const hatchId = `zt-hatch-${(hatchSeq += 1)}`;
   const parts = [];
   let usesHatch = false;
+  // Thin lines behind everything: the shelves of the carnival stall. Not scored.
+  for (const d of target.lines ?? []) {
+    parts.push(`<path d="${d}" fill="none" stroke="${palette.decor}" stroke-width="1.2" stroke-linecap="round"/>`);
+  }
   for (const zone of [...target.zones].reverse()) {
     const style = palette[zone.role] ?? palette.body;
     const d = zone.shapes.map(shapePath).join('');
@@ -81,6 +85,11 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
       parts.push(`<path d="${d}" fill="url(#${hatchId})" stroke="none"/>`);
     }
   }
+  // Fine lines over the zones: the edges and rims of the carnival's cans, which
+  // would otherwise run together into one outline. Not scored.
+  for (const d of target.details ?? []) {
+    parts.push(`<path d="${d}" fill="none" stroke="${palette.decor}" stroke-width="0.5" stroke-linejoin="round"/>`);
+  }
   for (const d of target.decor ?? []) {
     // 3.2 mm: the thickness the deer's antlers are scored at (zoneTargets.js).
     parts.push(`<path d="${d}" fill="none" stroke="${palette.decor}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -94,7 +103,7 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
   if (labels) {
     const text = target.zones
       .filter((zone) => zone.label)
-      // A zone prints its points, or its own letter where it has one (X, A, C, D).
+      // A zone prints its points, or its own letter where it has one (the silhouette's X).
       .flatMap((zone) => [zone.label, ...(zone.moreLabels ?? [])].map((at) => `<text x="${at.x}" y="${at.y}" text-anchor="middle" dominant-baseline="central">${zone.labelText ?? signedPoints(zone.points)}</text>`))
       .join('');
     // Text that belongs to no zone: the numbers round a dartboard.

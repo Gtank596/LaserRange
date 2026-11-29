@@ -355,6 +355,18 @@ describe('several sheets on one wall', () => {
   it('still finds the biggest frame when asked for just one', () => {
     expect(findTargetSquare(picture, WIDTH, HEIGHT).found).toBe(true);
   });
+
+  it('finds and reads a sheet marked in all four corners (the carnival)', () => {
+    const carnival = getTarget('carnival');
+    const marked = wall(drawSheet({ corners: left, sheet: TALL, marks: carnival.marks }), drawSheet({ corners: right, sheet: TALL, marks: deer.marks }));
+    const { frames } = findTargetFrames(marked, WIDTH, HEIGHT);
+    expect(frames).toHaveLength(2);
+    const sheets = frames.map((frame) => ({ ...frame, marks: readCornerMarks(marked, WIDTH, HEIGHT, frame.corners, markOptions(carnival)) }));
+    expect(worstError(nearestTo(sheets, left), left)).toBeLessThan(1.5);
+    expect(nearestTo(sheets, left).marks).toEqual([1, 1, 1, 1]);
+    expect(worstError(pickSheet(sheets, 'carnival').sheet, left)).toBeLessThan(1.5);
+    expect(worstError(pickSheet(sheets, 'deer').sheet, right)).toBeLessThan(1.5);
+  });
 });
 
 describe('sheets without marks', () => {
@@ -379,6 +391,7 @@ describe('sheets without marks', () => {
   it('does not take an unmarked tall sheet for the ring target, or a pattern no sheet has for any', () => {
     expect(identifyTarget(TALL, [0, 0, 0, 0], 'lr-10')).toEqual({ id: null });
     expect(identifyTarget(TALL, [1, 0, 0, 0], 'lr-10')).toEqual({ id: null }); // one corner misread
+    expect(identifyTarget(TALL, [1, 1, 1, 0], 'lr-10')).toEqual({ id: null }); // one corner of the carnival misread
     expect(identifyTarget(TALL, null, 'lr-10')).toEqual({ id: null }); // marks could not be read
     expect(identifyTarget(1.03, null, 'deer')).toEqual({ id: 'lr-10', by: 'shape' }); // the only square sheet
   });

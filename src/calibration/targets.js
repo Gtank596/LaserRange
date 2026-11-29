@@ -59,9 +59,12 @@ export const TARGETS = {
 export const DEFAULT_TARGET_ID = 'lr-10';
 export const TARGET_IDS = Object.keys(TARGETS);
 
+/** Targets that have been renamed: a session or a setting saved under the old id still finds its target. */
+const RENAMED = { practical: 'octagon' };
+
 /** @returns {TargetDefinition} the target with this id, or the ring target for an unknown or missing one */
 export function getTarget(id = DEFAULT_TARGET_ID) {
-  return TARGETS[id] ?? TARGETS[DEFAULT_TARGET_ID];
+  return TARGETS[id] ?? TARGETS[RENAMED[id]] ?? TARGETS[DEFAULT_TARGET_ID];
 }
 
 /** Ring target only: outer ring radius as a share of half the square's side (0-1). */
@@ -96,9 +99,12 @@ export function finderOptions(target) {
 // border, and the app reads which corners have one once it has found the frame.
 //
 // Rules for choosing a sheet's marks (checked by a unit test):
-// - A sheet that shares its shape with another has exactly two marked corners.
-//   Any two such patterns differ in at least two corners, so one corner read
-//   wrongly gives a pattern that belongs to no sheet, never to the wrong one.
+// - A sheet that shares its shape with another has an even number of marked
+//   corners: two, or all four. Any two such patterns differ in at least two
+//   corners, so one corner read wrongly gives a pattern that belongs to no
+//   sheet, never to the wrong one. That allows seven marked sheets of one
+//   shape (six ways of marking two corners, and one of marking four); the tall
+//   sheets now use all seven.
 // - No marks at all means "not marked": the ring sheet (the only square one),
 //   or a sheet printed before marks existed.
 //

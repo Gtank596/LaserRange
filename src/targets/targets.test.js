@@ -226,11 +226,20 @@ describe('corner marks', () => {
   const all = Object.values(TARGETS);
   const differing = (a, b) => a.marks.filter((mark, i) => mark !== b.marks[i]).length;
 
-  it('give every sheet that shares its shape with another exactly two marked corners', () => {
+  it('give every sheet that shares its shape with another two marked corners, or all four', () => {
     for (const shape of frameShapes()) {
       if (shape.targets.length < 2) continue;
-      for (const target of shape.targets) expect(target.marks.filter(Boolean), target.id).toHaveLength(2);
+      for (const target of shape.targets) expect([2, 4], target.id).toContain(target.marks.filter(Boolean).length);
     }
+  });
+
+  it('give no two sheets of one shape the same marks', () => {
+    for (const shape of frameShapes()) {
+      const codes = shape.targets.map((target) => target.marks.join(''));
+      expect(new Set(codes).size).toBe(codes.length);
+    }
+    // Seven tall sheets: every way of marking two corners, and the one of marking four.
+    expect(nearestShape(244 / 184).targets).toHaveLength(7);
   });
 
   it('differ in at least two corners between any two sheets of one shape, so one misread corner matches nothing', () => {
@@ -425,24 +434,88 @@ describe('the dartboard', () => {
   });
 });
 
-describe('the practical target', () => {
-  const practical = getTarget('practical');
-  it('scores A 5, C 3 and D 1, each wrapped by the next', () => {
-    expect(zoneAt(practical, 0, -28)).toMatchObject({ id: 'a', points: 5 });
-    expect(zoneAt(practical, 37, -20)).toMatchObject({ id: 'c', points: 3 });
-    expect(zoneAt(practical, 62, -20)).toMatchObject({ id: 'd', points: 1 });
-    expect(zoneAt(practical, 0, 40)).toMatchObject({ id: 'c' }); // below A
-    expect(zoneAt(practical, 0, 80)).toMatchObject({ id: 'd' }); // below C
+describe('the octagon', () => {
+  const octagon = getTarget('octagon');
+  it('scores 5, 3 and 1, each box wrapped by the next', () => {
+    expect(zoneAt(octagon, 0, -28)).toMatchObject({ id: 'inner', points: 5 });
+    expect(zoneAt(octagon, 37, -20)).toMatchObject({ id: 'middle', points: 3 });
+    expect(zoneAt(octagon, 62, -20)).toMatchObject({ id: 'outer', points: 1 });
+    expect(zoneAt(octagon, 0, 40)).toMatchObject({ id: 'middle' }); // below the inner box
+    expect(zoneAt(octagon, 0, 80)).toMatchObject({ id: 'outer' }); // below the middle one
   });
 
   it('has its corners cut off', () => {
-    expect(zoneId(practical, 70, -95)).toBeNull();
-    expect(zoneId(practical, -70, 95)).toBeNull();
-    expect(zoneId(practical, 70, 0)).toBe('d');
+    expect(zoneId(octagon, 70, -95)).toBeNull();
+    expect(zoneId(octagon, -70, 95)).toBeNull();
+    expect(zoneId(octagon, 70, 0)).toBe('outer');
   });
 
-  it('prints letters on its zones, not their points', () => {
-    const svg = printableTargetSvg(practical);
-    for (const letter of ['A', 'C', 'D']) expect(svg).toContain(`>${letter}</text>`);
+  it('prints each box’s points on it, not a letter', () => {
+    const svg = printableTargetSvg(octagon);
+    for (const points of ['5', '3', '1']) expect(svg).toContain(`>${points}</text>`);
+    for (const letter of ['A', 'C', 'D']) expect(svg).not.toContain(`>${letter}</text>`);
+  });
+
+  it('is still found under the name it had first, for anything saved then', () => {
+    expect(getTarget('practical')).toBe(octagon);
+  });
+});
+
+describe('the carnival', () => {
+  const carnival = getTarget('carnival');
+  const CALL = { id: 'call' };
+  const hit = (x, y) => ({ x: x / carnival.unitMm, y: y / carnival.unitMm });
+
+  it('scores the star 10, a bottle 8, a duck 6 and a can 4', () => {
+    expect(zoneAt(carnival, 0, -22)).toMatchObject({ id: 'star', points: 10 });
+    expect(zoneAt(carnival, -60, 5)).toMatchObject({ id: 'bottle', points: 8 });
+    expect(zoneAt(carnival, 34, -28)).toMatchObject({ id: 'bottle' }); // a bottle's neck
+    expect(zoneAt(carnival, -54, -67)).toMatchObject({ id: 'duck', points: 6 });
+    expect(zoneAt(carnival, 64, -88)).toMatchObject({ id: 'duck' }); // the right duck's head
+    expect(zoneAt(carnival, 0, 40)).toMatchObject({ id: 'can', points: 4 }); // the top of the stack
+    expect(zoneAt(carnival, 58, 90)).toMatchObject({ id: 'can' }); // the can standing alone on the right
+  });
+
+  it('counts the shelves, the string and the gaps between things as misses', () => {
+    expect(zoneId(carnival, 0, -45)).toBeNull(); // the star's string
+    expect(zoneId(carnival, -47, 10)).toBeNull(); // between two bottles
+    expect(zoneId(carnival, 40, 90)).toBeNull(); // between the stack and the right can
+    expect(zoneId(carnival, 30, 50)).toBeNull(); // beside the stack, above its bottom row
+    expect(zoneId(carnival, 0, 104)).toBeNull(); // under the bottom shelf
+    expect(zoneId(carnival, 40, -22)).toBeNull(); // beside a bottle's neck
+  });
+
+  it('stands everything on a shelf, to within a millimetre', () => {
+    const bottoms = { duck: -60, bottle: 18, can: 100 };
+    for (const [id, shelf] of Object.entries(bottoms)) {
+      const zone = carnival.zones.find((item) => item.id === id);
+      expect(Math.abs(Math.max(...zone.shapes.map((shape) => shapeBounds(shape).y1)) - shelf), id).toBeLessThan(1);
+    }
+  });
+
+  it('prints a number on every duck, bottle and can, and on the star', () => {
+    const svg = printableTargetSvg(carnival);
+    const count = (points) => svg.split(`>${points}</text>`).length - 1;
+    expect([count(10), count(8), count(6), count(4)]).toEqual([1, 4, 3, 8]);
+    for (const zone of carnival.zones) {
+      for (const at of [zone.label, ...(zone.moreLabels ?? [])]) expect(zoneId(carnival, at.x, at.y), `${zone.id} label`).toBe(zone.id);
+    }
+  });
+
+  it('can be played as Called shot: a duck, a bottle, the star or one of three cans', () => {
+    expect(carnival.calls.map((call) => call.name)).toEqual([
+      'Left duck', 'Middle duck', 'Right duck', 'Star', 'Far left bottle', 'Left bottle', 'Right bottle', 'Far right bottle', 'Top can', 'Left can', 'Right can',
+    ]);
+    expect(judgeHit(hit(-54, -67), carnival, CALL, 'duck-1')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(hit(-54, -67), carnival, CALL, 'duck-2')).toMatchObject({ zone: 'wrong', points: 0 }); // the wrong duck
+    expect(judgeHit(hit(0, 40), carnival, CALL, 'can-top')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(hit(0, 90), carnival, CALL, 'can-top')).toMatchObject({ zone: 'wrong', points: 0 }); // a can under it
+    expect(judgeHit(hit(58, 90), carnival, CALL, 'can-right')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(hit(0, -22), carnival, CALL, 'star')).toMatchObject({ zone: 'called', points: 10 });
+  });
+
+  it('says what its hits were', () => {
+    expect(gameRules(null, carnival)).toBe(carnival.rules);
+    expect(describeJudged(judgeHit(hit(0, -22), carnival, null), null, carnival)).toBe('The star · 10 points');
   });
 });

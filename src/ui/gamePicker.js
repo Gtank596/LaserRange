@@ -48,7 +48,7 @@ function callHtml(game, target) {
         ${avoid.map((zone) => `<li><strong>${signedPoints(zone.points)}</strong>${zone.name.toLowerCase()}</li>`).join('')}
       </ul>
       <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each call out loud</span></label>
-      <p class="fine-print">The call is shown on screen and stays until it is hit; then the next one comes, never the same twice running. Saying it out loud has not been tried on the iPhone yet: turn the sound up, and if nothing is heard the game still works from the screen.</p>
+      <p class="fine-print">The call is shown on screen and stays until it is hit; then the next one comes, never the same twice running. Turn the sound up to hear the calls; if nothing is heard the game still works from the screen.</p>
     </div>`;
 }
 

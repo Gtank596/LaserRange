@@ -45,7 +45,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
-| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest, 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Practical (an eight-sided target with A, C and D zones: 5, 3, 1). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Practical drawn and unit-tested only, Darts also run as a session). **Silhouette, Darts and Practical have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
+| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest, 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Octagon (three eight-sided boxes, one inside the next: 5, 3, 1; first called Practical, with letters on its zones). Then Carnival (a stall with ducks, bottles, cans and a star: 6, 8, 4 and 10). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Octagon drawn and unit-tested only; Darts and Carnival also run as sessions). **Silhouette, Darts, Octagon and Carnival have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **On the iPhone Gabriel reported hearing every call (Nov 29); no session export from that run** |
 | Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of all four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. **Not tried on paper or on the phone: the marked sheets have not been printed** |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
@@ -531,7 +531,8 @@ so every target can be found and lined up the same way; what differs is the fram
 | Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
 | Silhouette | 184 × 244 mm, upright | The X and the ring round it 10, then 9, 8 and 7 going out; the rest of the figure 5; a miss 0 |
 | Darts | 184 × 244 mm, upright | Each number scores itself; the outer ring doubles it and the inner ring trebles it; bull 50, the ring round it 25; a miss 0. The most one hit can score is 60 |
-| Practical | 184 × 244 mm, upright | A 5, C 3, D 1, a miss 0 |
+| Octagon | 184 × 244 mm, upright | The inner box 5, the box round it 3, the outer box 1, a miss 0 |
+| Carnival | 184 × 244 mm, upright | The star 10, a bottle 8, a duck 6, a can 4; a shelf, the star's string or a gap between things is a miss, 0 |
 
 - **Choosing:** the target is picked at the top of the session screen (and on the print screen; it is one
   choice, remembered on the device). The sheets can all stay on the wall: the app picks out the chosen one
@@ -557,10 +558,17 @@ so every target can be found and lined up the same way; what differs is the fram
   app's greys, not copied. The silhouette's figure is the darker grey a dot was seen on in the deer run, with
   a white X in the middle. The dartboard keeps a real board's order of numbers, but its doubles and trebles
   rings are 7 mm wide, about twice a real board's for its size (they would be 3 mm): a real board's would be
-  too fine for a dot of light. Its printed numbers are not part of the board. The practical target scores 5,
-  3 and 1, as that kind of target usually does, where the other targets score out of 10.
-- **Called shot on Darts** calls a number or the bull, and any part of the called number's slice counts.
-  Silhouette and Practical have no Called shot.
+  too fine for a dot of light. Its printed numbers are not part of the board. The octagon scores 5,
+  3 and 1, as that kind of target usually does, where the other targets score out of 10. It was first named
+  Practical and printed the letters A, C and D on its zones; Gabriel asked for a new name and the numbers
+  instead. Anything saved under the old name still finds it.
+- **Carnival** is the eighth sheet, and its subject was left to the app's author: a stall with three shelves.
+  Three ducks on the top one, four bottles on the middle one with a star hanging between them, and on the
+  bottom one six cans stacked three, two, one, with a can standing alone either side. The shelves, the string
+  and the cans' rims are drawn only.
+- **Called shot on Darts** calls a number or the bull, and any part of the called number's slice counts. On
+  Carnival it calls a duck, a bottle, the star, the can on top of the stack, or one of the two cans standing
+  alone. Silhouette and Octagon have no Called shot.
 - **Adding a target** means adding it to `src/targets/zoneTargets.js`. Corners placed by hand (the fallback
   screen) work for the ring target only.
 - The Rescue target is a human-shaped no-shoot target, a step away from the brief's "friendly rather than
@@ -602,12 +610,16 @@ Exported from History. The number of flashes fired was not given.
 Swapping the paper for every change of target was a nuisance, so the sheets can all be up at once, in any
 arrangement. The target is still chosen in the app; the app finds that sheet among the others.
 
-- **Corner marks.** Each tall sheet has a black 8 mm square in two of its four inner corners, tucked against
-  the border: Deer the two top corners, Rescue the two bottom ones, Five dots top-left and bottom-right,
-  Silhouette top-right and bottom-left, Darts the two left corners, Practical the two right ones. That is all
-  six ways of marking two corners out of four, so a seventh tall sheet would need another scheme. The
-  ring sheet has none: it is the only square one, so its shape is enough. Any two patterns differ in two
-  corners, so a single corner read wrongly matches no sheet at all, never the wrong one.
+- **Corner marks.** Each tall sheet has black 8 mm squares in its inner corners, tucked against the border.
+  Six sheets have two: Deer the two top corners, Rescue the two bottom ones, Five dots top-left and
+  bottom-right, Silhouette top-right and bottom-left, Darts the two left corners, Octagon the two right ones.
+  That is all six ways of marking two corners out of four. Carnival has all four marked. The ring sheet has
+  none: it is the only square one, so its shape is enough. Any two patterns differ in at least two corners,
+  so a single corner read wrongly matches no sheet at all, never the wrong one.
+- **No room for a ninth sheet this way.** Two corners or four is every pattern that keeps that rule, and no
+  marks at all has to mean "not marked". (An earlier note here said a seventh tall sheet would already need
+  another scheme. That was wrong: it overlooked marking all four.) A ninth sheet would need a different
+  shape of frame, more places for marks, or giving up the rule.
 - **When a session starts** the app finds every frame in the picture, reads each one's corners, and lines up on
   the sheet of the chosen target. The other sheets are outlined with a dashed line while it looks, and from
   then on everything outside the chosen sheet is ignored, a flash on another sheet included.
@@ -624,9 +636,11 @@ arrangement. The target is still chosen in the app; the app finds that sheet amo
 - The check bar on each sheet moved 12 mm to the right, clear of the bottom-left corner.
 - **Not verified:** the marked sheets have not been printed. Unknown: whether the marks read reliably on paper
   and in room light; how far back the phone can stand before hits are placed badly; whether a session through
-  the closer view behaves like the ones measured so far. Checked without paper: all four sheets side by side
-  on the test pattern in a desktop browser (each target picked out, flashes on the other sheets ignored), and
-  synthetic pictures of three sheets, one at an angle, in the unit tests.
+  the closer view behaves like the ones measured so far. Checked without paper: four sheets side by side
+  on the test pattern in a desktop browser (each target picked out, flashes on the other sheets ignored;
+  Carnival, with its four marks, was picked out this way too), and synthetic pictures of two and three
+  sheets, one at an angle, in the unit tests. All eight sheets together have not been tried, even simulated:
+  the test pattern draws four at most.
 
 ## Games
 

@@ -262,7 +262,7 @@ const DARTS = {
   decor: [],
 };
 
-// --- Practical: an eight-sided target with A, C and D zones ---
+// --- Octagon: three eight-sided boxes, one inside the next ---
 
 /** A box with its four corners cut off, as [x, y] points. */
 const cutBox = (halfWidth, top, bottom, cut) => ({
@@ -273,21 +273,123 @@ const cutBox = (halfWidth, top, bottom, cut) => ({
   ],
 });
 
-const PRACTICAL = {
+const OCTAGON = {
   ...TALL_FRAME,
-  id: 'practical',
-  name: 'Practical',
+  id: 'octagon',
+  name: 'Octagon',
   kind: 'zones',
-  blurb: 'An eight-sided target with A, C and D zones: 5, 3 and 1.',
+  blurb: 'Three eight-sided boxes, one inside the next: 5, 3 and 1.',
   marks: [0, 1, 1, 0], // top-right and bottom-right
   maxPoints: 5,
-  rules: 'A 5, C 3, D 1. A miss scores 0.',
+  rules: 'The inner box scores 5, the box round it 3 and the outer box 1. A miss scores 0.',
   zones: [
-    { id: 'a', name: 'A', points: 5, role: 'spot', shapes: [cutBox(25, -72, 18, 12)], label: { x: 0, y: -28 }, labelText: 'A' },
-    { id: 'c', name: 'C', points: 3, role: 'mid', shapes: [cutBox(50, -86, 56, 26)], label: { x: -37, y: -20 }, moreLabels: [{ x: 37, y: -20 }], labelText: 'C' },
-    { id: 'd', name: 'D', points: 1, role: 'solid', shapes: [cutBox(75, -100, 100, 40)], label: { x: -62, y: -20 }, moreLabels: [{ x: 62, y: -20 }], labelText: 'D' },
+    { id: 'inner', name: 'Inner box', points: 5, role: 'spot', shapes: [cutBox(25, -72, 18, 12)], label: { x: 0, y: -28 } },
+    { id: 'middle', name: 'Middle box', points: 3, role: 'mid', shapes: [cutBox(50, -86, 56, 26)], label: { x: -37, y: -20 }, moreLabels: [{ x: 37, y: -20 }] },
+    { id: 'outer', name: 'Outer box', points: 1, role: 'solid', shapes: [cutBox(75, -100, 100, 40)], label: { x: -62, y: -20 }, moreLabels: [{ x: 62, y: -20 }] },
   ],
   decor: [],
 };
 
-export const ZONE_TARGETS = { deer: DEER, rescue: RESCUE, dots: DOTS, silhouette: SILHOUETTE, darts: DARTS, practical: PRACTICAL };
+// --- Carnival: a stall with three shelves of things to hit ---
+//
+// Ducks on the top shelf, bottles on the middle one with a star hanging
+// between them, and cans on the bottom one: three stacked and one either side.
+// Each kind of thing has its own score. The shelves and the star's string are
+// drawn only: a hit on one is a miss.
+
+const SHELVES = [-60, 18, 100];
+const r1 = (value) => Math.round(value * 10) / 10;
+
+/** A duck facing right, as points round its outline from the tip of the beak. Its feet are at 0, 0. */
+const DUCK_OUTLINE = [
+  [22, -22, 1], [16, -19], [13, -15], [15, -9], [13, -3], [7, 0], [-9, 0], [-16, -4], [-21, -15, 1],
+  [-14, -12], [-5, -13], [2, -16], [3, -22], [5, -29], [11, -32], [17, -29], [18, -25],
+];
+const DUCK_SCALE = 1.1;
+const DUCK_X = [-52, 0, 52];
+const duckPoint = (cx, [x, y, sharp]) => [r1(cx + x * DUCK_SCALE), r1(SHELVES[0] + y * DUCK_SCALE), sharp];
+const DUCKS = DUCK_X.map((cx) => smoothPoly(DUCK_OUTLINE.map((point) => duckPoint(cx, point))));
+
+/** A bottle standing at 0, 0: 16 mm wide and 50 mm tall, with a neck 6 mm wide. */
+const BOTTLE_OUTLINE = [
+  [-8, 0, 1], [8, 0, 1], [8, -27], [7, -32], [4, -36], [3, -40], [3, -50, 1], [-3, -50, 1], [-3, -40], [-4, -36], [-7, -32], [-8, -27],
+];
+const BOTTLE_X = [-60, -34, 34, 60];
+const BOTTLES = BOTTLE_X.map((cx) => smoothPoly(BOTTLE_OUTLINE.map(([x, y, sharp]) => [cx + x, SHELVES[1] + y, sharp])));
+
+/** The star hangs from the top shelf, between the bottles. */
+const STAR_AT = { x: 0, y: -22 };
+const STAR = {
+  type: 'poly',
+  points: Array.from({ length: 10 }, (_, k) => {
+    const r = k % 2 === 0 ? 15 : 7;
+    const angle = ((k * 36 - 90) * Math.PI) / 180;
+    return [r1(STAR_AT.x + r * Math.cos(angle)), r1(STAR_AT.y + r * Math.sin(angle))];
+  }),
+};
+
+const CAN = { width: 22, height: 24 };
+/** A can whose bottom middle is at x, standing `row` cans up from the bottom shelf. */
+const can = (x, row = 0) => ({
+  type: 'poly',
+  points: [
+    [x - CAN.width / 2, SHELVES[2] - (row + 1) * CAN.height], [x + CAN.width / 2, SHELVES[2] - (row + 1) * CAN.height],
+    [x + CAN.width / 2, SHELVES[2] - row * CAN.height], [x - CAN.width / 2, SHELVES[2] - row * CAN.height],
+  ],
+});
+// Three stacked in the middle (three, then two, then one), and one standing alone either side.
+const STACK = [can(-22), can(0), can(22), can(-11, 1), can(11, 1), can(0, 2)];
+const LEFT_CAN = can(-58);
+const RIGHT_CAN = can(58);
+const CANS = [...STACK, LEFT_CAN, RIGHT_CAN];
+/** The middle of a shape made of points: where its number is printed. */
+const middleOf = (shape) => {
+  const xs = shape.points.map((point) => point[0]);
+  const ys = shape.points.map((point) => point[1]);
+  return { x: r1((Math.min(...xs) + Math.max(...xs)) / 2), y: r1((Math.min(...ys) + Math.max(...ys)) / 2) };
+};
+const duckLabels = DUCK_X.map((cx) => ({ x: r1(cx - 2 * DUCK_SCALE), y: r1(SHELVES[0] - 6.5 * DUCK_SCALE) }));
+const bottleLabels = BOTTLE_X.map((cx) => ({ x: cx, y: SHELVES[1] - 14 }));
+const canLabels = CANS.map(middleOf);
+/** A can's edges, and a rim near its top and its bottom. */
+const canDetail = (shape) => {
+  const [[x0, y0], , [x1, y1]] = shape.points;
+  return `M${x0} ${y0}H${x1}V${y1}H${x0}ZM${x0} ${y0 + 3}H${x1}M${x0} ${y1 - 3}H${x1}`;
+};
+const dot = (x, y, r) => `M${r1(x - r)} ${r1(y)}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
+
+const CARNIVAL = {
+  ...TALL_FRAME,
+  id: 'carnival',
+  name: 'Carnival',
+  kind: 'zones',
+  blurb: 'A carnival stall: ducks, bottles, cans and a star.',
+  marks: [1, 1, 1, 1], // all four corners
+  maxPoints: 10,
+  rules: 'The star scores 10, a bottle 8, a duck 6 and a can 4. A miss scores 0.',
+  zones: [
+    { id: 'star', name: 'The star', points: 10, role: 'spot', shapes: [STAR], label: STAR_AT },
+    { id: 'bottle', name: 'A bottle', points: 8, role: 'mid', shapes: BOTTLES, label: bottleLabels[0], moreLabels: bottleLabels.slice(1) },
+    { id: 'duck', name: 'A duck', points: 6, role: 'solid', shapes: DUCKS, label: duckLabels[0], moreLabels: duckLabels.slice(1) },
+    { id: 'can', name: 'A can', points: 4, role: 'body', shapes: CANS, label: canLabels[0], moreLabels: canLabels.slice(1) },
+  ],
+  callsSummary: 'a duck, a bottle, the star, or the top, left or right can',
+  // What Called shot can call: each duck and bottle, the star, the can on top of the stack and the two standing alone.
+  calls: [
+    ...['Left duck', 'Middle duck', 'Right duck'].map((name, i) => ({ id: `duck-${i + 1}`, name, shape: DUCKS[i] })),
+    { id: 'star', name: 'Star', shape: STAR },
+    ...['Far left bottle', 'Left bottle', 'Right bottle', 'Far right bottle'].map((name, i) => ({ id: `bottle-${i + 1}`, name, shape: BOTTLES[i] })),
+    { id: 'can-top', name: 'Top can', shape: STACK[5] },
+    { id: 'can-left', name: 'Left can', shape: LEFT_CAN },
+    { id: 'can-right', name: 'Right can', shape: RIGHT_CAN },
+  ],
+  // The shelves, and the string the star hangs from. Thin lines, drawn behind everything.
+  lines: [...SHELVES.map((y) => `M-76 ${y + 0.6}H76`), `M0 ${SHELVES[0] + 0.6}V${STAR_AT.y - 15}`],
+  // Each can's own edges and rims, so the stack reads as six cans.
+  details: CANS.map(canDetail),
+  decor: [],
+  // The ducks' eyes.
+  decorFill: DUCK_X.map((cx) => dot(cx + 12.5 * DUCK_SCALE, SHELVES[0] - 26 * DUCK_SCALE, 1.3)),
+};
+
+export const ZONE_TARGETS = { deer: DEER, rescue: RESCUE, dots: DOTS, silhouette: SILHOUETTE, darts: DARTS, octagon: OCTAGON, carnival: CARNIVAL };
