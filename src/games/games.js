@@ -1,4 +1,5 @@
 import { scoreHit, TEN_RING_TARGET } from '../calibration/scoring.js';
+import { signedPoints, zoneAt } from '../targets/zones.js';
 
 // Games: different ways of scoring the same hits on the same target.
 //
@@ -12,6 +13,9 @@ import { scoreHit, TEN_RING_TARGET } from '../calibration/scoring.js';
 //   bullseye  the ordinary one: the ring's own value, 10 in the centre to 1.
 //   ring      "Ring hunt": you pick a ring. That ring is worth 10, the rings
 //             next to it 5, anywhere else on the target 3, off the target 0.
+//
+//   zones     not chosen: it is what a target made of zones (a deer, dots)
+//             always plays. Each zone is worth the points the target gives it.
 //
 // A ring is named by its ordinary value: "ring 5" is the ring that scores 5
 // in Bullseye. On the 10-ring target each ring is 8 mm wide on paper.
@@ -38,9 +42,11 @@ export const defaultRing = (target = TEN_RING_TARGET) => Math.ceil(target.ringCo
  * outside the target is pulled back onto it.
  * @param {unknown} game
  * @param {{ ringCount: number }} [target]
- * @returns {{ id: 'bullseye' } | { id: 'ring', ring: number }}
+ * @returns {{ id: 'bullseye' } | { id: 'ring', ring: number } | { id: 'zones' }}
  */
 export function cleanGame(game, target = TEN_RING_TARGET) {
+  // A target made of zones scores by its zones, whatever was chosen for the ring target.
+  if (target.kind === 'zones') return { id: 'zones' };
   const id = game && typeof game === 'object' && GAME_IDS.includes(game.id) ? game.id : 'bullseye';
   if (id !== 'ring') return { id: 'bullseye' };
   const ring = Number.isFinite(game.ring) ? Math.round(game.ring) : defaultRing(target);
@@ -57,11 +63,16 @@ export function neighbourRings(ring, target = TEN_RING_TARGET) {
  * @param {{ x: number, y: number }} place position on the target (see calibration/scoring.js)
  * @param {{ ringCount: number }} target
  * @param {unknown} game
- * @returns {{ ring: number, zone: 'on' | 'near' | 'far' | 'off' | 'ring', points: number, max: number }}
- *   ring: the ring it landed on, 0 when off the target. zone: for Ring hunt, where that is
- *   compared with the chosen ring; for Bullseye, 'ring' or 'off'. max: the most a hit can be worth.
+ * @returns {{ ring: number, zone: string, zoneName?: string | null, points: number, max: number }}
+ *   ring: the ring it landed on, 0 when off the target (always 0 on a zone target). zone: for Ring hunt,
+ *   'on' | 'near' | 'far' | 'off' compared with the chosen ring; for Bullseye, 'ring' or 'off'; on a zone
+ *   target, the zone's id or 'off'. max: the most a hit can be worth.
  */
 export function judgeHit(place, target, game) {
+  if (target.kind === 'zones') {
+    const zone = zoneAt(target, place.x * target.unitMm, place.y * target.unitMm);
+    return { ring: 0, zone: zone ? zone.id : 'off', zoneName: zone ? zone.name : null, points: zone ? zone.points : 0, max: target.maxPoints };
+  }
   const ring = scoreHit(place, target);
   const rules = cleanGame(game, target);
   if (rules.id === 'ring') {
@@ -78,37 +89,50 @@ export function judgeHit(place, target, game) {
  * @param {{ x: number, y: number }[]} places
  * @param {{ ringCount: number }} target
  * @param {unknown} game
- * @returns {{ hits: number, score: number, maxScore: number, accuracyPct: number | null, onGoal: number | null }}
- *   onGoal: hits on the chosen ring in Ring hunt; null in Bullseye, which has no single goal ring.
+ * @returns {{ hits: number, score: number, maxScore: number, accuracyPct: number | null, onGoal: number | null, onTarget: number, zoneCounts: Record<string, number> }}
+ *   onGoal: hits on the chosen ring in Ring hunt; null otherwise. onTarget: hits that were not misses.
+ *   zoneCounts: hits by zone (see judgeHit), misses under 'off'.
  */
 export function scoreGame(places, target, game) {
   const rules = cleanGame(game, target);
   let score = 0;
   let maxScore = 0;
   let onGoal = 0;
+  let onTarget = 0;
+  /** @type {Record<string, number>} */
+  const zoneCounts = {};
   for (const place of places) {
     const judged = judgeHit(place, target, rules);
     score += judged.points;
     maxScore += judged.max;
     if (judged.zone === 'on') onGoal += 1;
+    if (judged.zone !== 'off') onTarget += 1;
+    zoneCounts[judged.zone] = (zoneCounts[judged.zone] ?? 0) + 1;
   }
   return {
     hits: places.length,
     score,
     maxScore,
-    accuracyPct: maxScore === 0 ? null : Math.round((score / maxScore) * 100),
+    // A score below zero (hits on something that must not be hit) reads as 0%.
+    accuracyPct: maxScore === 0 ? null : Math.round((Math.max(0, score) / maxScore) * 100),
     onGoal: rules.id === 'ring' ? onGoal : null,
+    onTarget,
+    zoneCounts,
   };
 }
 
-/** "Bullseye", or "Ring hunt · ring 5". */
+/** "Bullseye", "Ring hunt · ring 5", or the target's own name when it is made of zones. */
 export function gameLabel(game, target = TEN_RING_TARGET) {
+  if (target.kind === 'zones') return target.name;
   const rules = cleanGame(game, target);
   return rules.id === 'ring' ? `${GAMES.ring.name} · ring ${rules.ring}` : GAMES.bullseye.name;
 }
 
 /** The rules of a game as set, in one line. */
 export function gameRules(game, target = TEN_RING_TARGET) {
+  if (target.kind === 'zones') {
+    return `${target.zones.map((zone) => `${zone.name} ${signedPoints(zone.points)}`).join(', ')}. A miss scores 0.${target.decorNote ? ` ${target.decorNote}` : ''}`;
+  }
   const rules = cleanGame(game, target);
   if (rules.id !== 'ring') return `${target.ringCount} points in the centre, down to 1 on the outer ring.`;
   const near = neighbourRings(rules.ring, target);
@@ -123,7 +147,8 @@ export function gameRules(game, target = TEN_RING_TARGET) {
  */
 export function describeJudged(judged, game, target = TEN_RING_TARGET) {
   const rules = cleanGame(game, target);
-  const points = `${judged.points} point${judged.points === 1 ? '' : 's'}`;
+  const points = `${signedPoints(judged.points)} point${Math.abs(judged.points) === 1 ? '' : 's'}`;
+  if (rules.id === 'zones') return judged.zone === 'off' ? `missed · ${points}` : `${judged.zoneName} · ${points}`;
   if (judged.zone === 'off') return rules.id === 'ring' ? `off the target · ${points}` : 'outside the rings';
   if (rules.id !== 'ring') return `ring ${judged.ring}`;
   if (judged.zone === 'on') return `on your ring · ${points}`;

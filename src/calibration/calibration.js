@@ -1,14 +1,16 @@
 import { applyHomography, computeHomography, invertHomography, isConvexQuad, pointInQuad, signedArea } from './homography.js';
-import { DEFAULT_TARGET_ID, getTarget, ringShare } from './targets.js';
+import { DEFAULT_TARGET_ID, getTarget } from './targets.js';
 
-// A calibration is the four corners of the printed square as seen in the
+// A calibration is the four outer corners of the printed frame as seen in the
 // video, in order: top-left, top-right, bottom-right, bottom-left. Corner
 // positions are stored as 0-1 fractions of the video frame.
 //
 // Coordinate systems:
 //   image   0-1 across and down the video frame
-//   target  (0, 0) at the centre of the rings, 1 = outer ring radius
-//           (the same system calibration/scoring.js scores in)
+//   target  (0, 0) at the middle of the frame, one unit = the target's unitMm
+//           on paper (see calibration/targets.js). For the ring target that
+//           is the outer ring's radius, the system calibration/scoring.js
+//           scores in.
 
 /** @typedef {import('./homography.js').Point} Point */
 
@@ -46,16 +48,18 @@ export function createMapper({ corners, targetId = DEFAULT_TARGET_ID }) {
   const toImage = toSquare && invertHomography(toSquare);
   if (!toSquare || !toImage) return null;
   const target = getTarget(targetId);
-  const k = ringShare(target);
+  // The frame's width and height in target units.
+  const w = target.widthMm / target.unitMm;
+  const h = target.heightMm / target.unitMm;
 
   return {
     target,
     imageToTarget(x, y) {
       const p = applyHomography(toSquare, x, y);
-      return { x: ((p.x - 0.5) * 2) / k, y: ((p.y - 0.5) * 2) / k };
+      return { x: (p.x - 0.5) * w, y: (p.y - 0.5) * h };
     },
     targetToImage(x, y) {
-      return applyHomography(toImage, 0.5 + (x * k) / 2, 0.5 + (y * k) / 2);
+      return applyHomography(toImage, 0.5 + x / w, 0.5 + y / h);
     },
   };
 }

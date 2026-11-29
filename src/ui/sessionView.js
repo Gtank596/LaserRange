@@ -97,6 +97,13 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
     </section>`;
 }
 
+/** "Heart 2 · Lungs 1 · Missed 1": hits by zone, in the target's own order, leaving out zones with none. */
+function zoneCountsText(summary, target) {
+  const parts = target.zones.filter((zone) => summary.zoneCounts[zone.id]).map((zone) => `${zone.name} ${summary.zoneCounts[zone.id]}`);
+  if (summary.zoneCounts.off) parts.push(`Missed ${summary.zoneCounts.off}`);
+  return parts.join(' · ') || 'no hits';
+}
+
 /** What the millimetre figure rests on: an entered bar measurement, or the assumption of a full-size print. */
 function groupBasis(session) {
   const scale = safePrintScale(session.printScale);
@@ -146,10 +153,16 @@ export function sessionSummaryHtml(session) {
       <dl class="metrics">
         <div class="metric metric--wide"><dt>Started</dt><dd>${formatWhen(session.startedAt)}</dd></div>
         <div class="metric"><dt>Length</dt><dd>${formatClock(session.durationMs)}${session.pausedMs >= 1000 ? ` <small>plus ${formatClock(session.pausedMs)} paused</small>` : ''}</dd></div>
-        <div class="metric"><dt>On the rings</dt><dd>${summary.scored ? `${summary.onTarget} of ${summary.hits}` : '–'}</dd></div>
+        <div class="metric"><dt>${target.kind === 'zones' ? 'On the target' : 'On the rings'}</dt><dd>${summary.scored ? `${summary.onTarget} of ${summary.hits}` : '–'}</dd></div>
         ${
           summary.scored
-            ? `<div class="metric metric--wide"><dt>Game</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
+            ? `<div class="metric metric--wide"><dt>${target.kind === 'zones' ? 'Target' : 'Game'}</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
+            : ''
+        }
+        ${
+          summary.scored && target.kind === 'zones'
+            ? `<div class="metric metric--wide"><dt>Where the hits landed</dt><dd>${zoneCountsText(summary, target)}</dd></div>
+               <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
             : ''
         }
         ${

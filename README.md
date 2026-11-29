@@ -45,6 +45,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
+| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3), Rescue (a threat behind someone who must not be hit: threat's head 10, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser. **None of the three new sheets has been printed, found by the camera, or hit with a real light.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
@@ -515,6 +516,46 @@ Message, From; kept on the device only) and a **QR code for the app's address**.
   a desktop browser (card 101.6 × 152.4 mm, code 49 mm across), which is not the same as a printer. The printed
   code has not been scanned with an iPhone. Do both before the card is wrapped.
 
+## Targets
+
+A target is a printed frame (a bold black border) with something to aim at inside it. The app finds the frame,
+so every target can be found and lined up the same way; what differs is the frame's shape and how a hit scores.
+
+| Target | Frame | Scoring |
+|---|---|---|
+| Rings | 180 mm square | Rings 10 to 1; Bullseye or Ring hunt (see Games) |
+| Deer | 184 × 244 mm, upright | Heart 10, lungs 8, elsewhere on the deer 3, a miss 0. The antlers do not count |
+| Rescue | 184 × 244 mm, upright | Threat's head 10, threat's arm 5, threat's body 5, the friend −10, a miss 0 |
+| Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
+
+- **Choosing:** the target is picked at the top of the session screen (and on the print screen; it is one
+  choice, remembered on the device). It has to be the sheet on the wall: the app cannot tell the three tall
+  sheets apart. It can tell square from tall, and says so if the frame it sees is the wrong shape.
+- **Zones:** a tall target is a list of zones, front to back, each a set of shapes with points
+  (`src/targets/zoneTargets.js`). A hit belongs to the first zone that contains it. On Rescue the threat's arm
+  is in front of the friend, and the friend in front of the threat's body. One description of each shape is
+  used for the printed sheet, the picture on screen, the test pattern and the scoring, so they cannot disagree.
+- **A score can go below zero** on Rescue. Accuracy then reads 0%.
+- **Told apart without colour:** each zone prints its points as a number; the friend is white with hatching and
+  a heavy outline, the rest light grey.
+- **On paper** everything is light grey or white, so a red dot should stay visible on it, and every shape stays
+  at least 13 mm inside the frame's edge, because the app recognises the frame by the white paper just inside
+  its border.
+- **Saved sessions** keep the target's id, each hit's place on the target in units of 100 mm from the middle of
+  the frame, the zone it landed in (`zone`) and its points. The ring target is unchanged: one unit is still the
+  outer ring's radius, so sessions already saved read as before.
+- **History:** a session on a tall target carries the target's name as a label and is left out of the accuracy
+  chart with the game sessions.
+- **Adding a target** means adding it to `src/targets/zoneTargets.js`. Corners placed by hand (the fallback
+  screen) work for the ring target only.
+- The Rescue target is a human-shaped no-shoot target, a step away from the brief's "friendly rather than
+  militaristic". Gabriel asked for it (Nov 28); it is drawn as plain shapes, with no weapon.
+- **Not verified, any of it, on paper:** the three tall sheets have not been printed. Unknown: whether they
+  print at the right size on Letter; whether the camera finds a tall frame as readily as the square one;
+  whether a laser dot shows as well on the light grey as on white; whether placement is as good near the top
+  and bottom of a taller sheet. What has been checked: each target run as a simulated session in a desktop
+  browser, and synthetic pictures of a tall frame, straight on and at an angle, in the unit tests.
+
 ## Games
 
 A game is a way of scoring the same hits on the same target. It never changes what the camera detects or where
@@ -654,6 +695,8 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
+- **The tall targets on paper.** Deer, Rescue and Five dots have only been run on the test pattern (see
+  Targets).
 - **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. In one run of
   eight hits every hit was on the ring Gabriel saw it land on. The error in millimetres has not been measured,
   nor placement at another distance or angle.
@@ -675,6 +718,7 @@ src/
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
   games/                games: what a hit is worth under each game's rules, and the remembered choice
+  targets/              targets scored by zones: their shapes, what each zone is worth, how they are drawn
   calibration/          perspective mapping, finding the printed square in a picture, target definitions and printable sheet, print scale, ring scoring, saved calibration
   sessions/             session records and totals, the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
   guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines

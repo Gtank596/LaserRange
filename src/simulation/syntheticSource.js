@@ -5,7 +5,8 @@
 // It is a software test pattern only. A display-rate canvas says nothing about
 // how a real camera sensor captures a short laser flash.
 
-import { frameShare, getTarget, ringShare } from '../calibration/targets.js';
+import { getTarget } from '../calibration/targets.js';
+import { drawZoneArt } from '../targets/zones.js';
 
 /**
  * @param {object} [options]
@@ -16,6 +17,7 @@ import { frameShare, getTarget, ringShare } from '../calibration/targets.js';
  * @param {number} [options.flashMs]        how long each flash stays lit; always drawn for at least one frame
  * @param {number} [options.flashIntensity] 0-1 opacity of the red dot
  * @param {number} [options.dotSize]        dot radius as a share of the shorter side
+ * @param {string} [options.targetId]       which printed target to draw (the ring target if not given)
  * @param {(flash: { index: number, t: number, x: number, y: number }) => void} [options.onFlash]
  *   called when a flash is first drawn; t is on the performance clock, x/y are 0-1 across the frame
  * @returns {{ stream: MediaStream, corners: { x: number, y: number }[], stats: () => object, stop: () => void }}
@@ -28,6 +30,7 @@ export function createSyntheticSource({
   flashMs = 50,
   flashIntensity = 1,
   dotSize = 0.015,
+  targetId,
   onFlash,
 } = {}) {
   const canvas = document.createElement('canvas');
@@ -40,21 +43,25 @@ export function createSyntheticSource({
   let lastCycle = 0; // no flash during the first interval, so consumers can settle
   let flash = null;
 
-  // The drawn "paper" follows the real printed target's proportions, so the
-  // calibration screen can be tried on it: a square with the rings inside.
-  const target = getTarget();
+  // The drawn "paper" follows the real printed target's proportions, so
+  // finding the frame and scoring can be tried on it: the frame's longer side
+  // takes 90% of the picture's shorter side.
+  const target = getTarget(targetId);
   const cx = width / 2;
   const cy = height / 2;
-  const radius = Math.min(width, height) * 0.4; // outer ring
-  const halfSide = radius / ringShare(target); // half the square's side
-  const border = halfSide * 2 * frameShare(target); // the black border's thickness
-  const paperMargin = halfSide * 2 * (6 / target.squareMm); // paper showing around the square
+  const scale = (Math.min(width, height) * 0.9) / Math.max(target.widthMm, target.heightMm); // pixels per millimetre
+  const halfW = (target.widthMm * scale) / 2;
+  const halfH = (target.heightMm * scale) / 2;
+  const radius = (target.outerRingRadiusMm ?? 0) * scale; // outer ring, on the ring target
+  const border = target.frameMm * scale; // the black border's thickness
+  const paperMargin = 6 * scale; // paper showing around the frame
   const dotRadius = Math.max(2, Math.min(width, height) * dotSize);
+  const place = (xMm, yMm) => [cx + xMm * scale, cy + yMm * scale];
   const corners = [
-    { x: (cx - halfSide) / width, y: (cy - halfSide) / height },
-    { x: (cx + halfSide) / width, y: (cy - halfSide) / height },
-    { x: (cx + halfSide) / width, y: (cy + halfSide) / height },
-    { x: (cx - halfSide) / width, y: (cy + halfSide) / height },
+    { x: (cx - halfW) / width, y: (cy - halfH) / height },
+    { x: (cx + halfW) / width, y: (cy - halfH) / height },
+    { x: (cx + halfW) / width, y: (cy + halfH) / height },
+    { x: (cx - halfW) / width, y: (cy + halfH) / height },
   ];
 
   const draw = (now) => {
@@ -66,17 +73,21 @@ export function createSyntheticSource({
     ctx.fillRect(0, 0, width, height);
 
     ctx.fillStyle = '#d9dfe3'; // "paper"
-    ctx.fillRect(cx - halfSide - paperMargin, cy - halfSide - paperMargin, (halfSide + paperMargin) * 2, (halfSide + paperMargin) * 2);
-    // The printed square's black border: its outer edge is the square.
+    ctx.fillRect(cx - halfW - paperMargin, cy - halfH - paperMargin, (halfW + paperMargin) * 2, (halfH + paperMargin) * 2);
+    // The printed frame's black border: its outer edge is the frame.
     ctx.strokeStyle = '#161c21';
     ctx.lineWidth = border;
-    ctx.strokeRect(cx - halfSide + border / 2, cy - halfSide + border / 2, halfSide * 2 - border, halfSide * 2 - border);
-    ctx.strokeStyle = '#3a4650';
-    for (let i = 1; i <= target.ringCount; i++) {
-      ctx.lineWidth = i % 2 === 0 ? 2 : 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, (radius * i) / target.ringCount, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.strokeRect(cx - halfW + border / 2, cy - halfH + border / 2, halfW * 2 - border, halfH * 2 - border);
+    if (target.kind === 'zones') {
+      drawZoneArt(ctx, target, place, scale);
+    } else {
+      ctx.strokeStyle = '#3a4650';
+      for (let i = 1; i <= target.ringCount; i++) {
+        ctx.lineWidth = i % 2 === 0 ? 2 : 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (radius * i) / target.ringCount, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // A sweeping bar so that every frame differs from the previous one.
@@ -88,17 +99,27 @@ export function createSyntheticSource({
     const cycle = Math.floor(t / flashEveryMs);
     if (cycle > lastCycle) {
       lastCycle = cycle;
-      const angle = cycle * 2.4;
-      const dist = radius * (0.15 + 0.6 * ((cycle * 0.37) % 1));
-      flash = { startedAt: t, px: cx + Math.cos(angle) * dist, py: cy + Math.sin(angle) * dist };
+      if (target.kind === 'zones') {
+        // Spread over the middle of the sheet, the same places every run.
+        flash = {
+          startedAt: t,
+          px: cx + (((cycle * 0.618) % 1) - 0.5) * halfW * 1.5,
+          py: cy + (((cycle * 0.377) % 1) - 0.5) * halfH * 1.5,
+        };
+      } else {
+        const angle = cycle * 2.4;
+        const dist = radius * (0.15 + 0.6 * ((cycle * 0.37) % 1));
+        flash = { startedAt: t, px: cx + Math.cos(angle) * dist, py: cy + Math.sin(angle) * dist };
+      }
+      const unit = target.unitMm * scale;
       onFlash?.({
         index: cycle,
         t: now,
         x: flash.px / width,
         y: flash.py / height,
-        // The same position in target coordinates (1 = outer ring radius).
-        targetX: (flash.px - cx) / radius,
-        targetY: (flash.py - cy) / radius,
+        // The same position in target coordinates (see calibration/targets.js).
+        targetX: (flash.px - cx) / unit,
+        targetY: (flash.py - cy) / unit,
       });
     }
     if (flash && t - flash.startedAt < Math.max(flashMs, 0.001)) {

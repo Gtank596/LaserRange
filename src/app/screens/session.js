@@ -3,7 +3,7 @@ import { findTargetSquare } from '../../calibration/findSquare.js';
 import { loadPrintScale } from '../../calibration/printScale.js';
 import { calibrationFits } from '../../calibration/store.js';
 import { createTargetLock } from '../../calibration/targetLock.js';
-import { DEFAULT_TARGET_ID, frameShare, getTarget } from '../../calibration/targets.js';
+import { finderOptions, getTarget, saveTargetId } from '../../calibration/targets.js';
 import { startFrameLoop } from '../../camera/frameLoop.js';
 import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
@@ -17,6 +17,7 @@ import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
 import { formatClock, sessionSummaryHtml, targetPoints } from '../../ui/sessionView.js';
 import { mountGamePicker } from '../../ui/gamePicker.js';
+import { mountTargetPicker } from '../../ui/targetPicker.js';
 import { targetLegend, targetOverlaySvg } from '../../ui/targetOverlay.js';
 import { BUILD_ID } from '../build.js';
 import { appState } from '../state.js';
@@ -42,6 +43,7 @@ const FIND_FOR_MS = 5000;
 const NOT_FOUND = {
   nothing: 'Nothing in the picture looks like the target’s black border. Keep the whole border in view and move closer if the target looks small.',
   unclear: 'Something like a border is in the picture, but it does not match the printed one. Check that nothing covers or shades the border and that white paper shows all round it.',
+  shape: 'A target is in the picture, but it is not the shape of the one chosen. Go back and choose the target that is on the wall.',
 };
 const UI_REFRESH_MS = 250;
 const PREVIEW_MARKERS = 8;
@@ -73,6 +75,11 @@ export function sessionScreen(root) {
       <p class="banner" id="s-status" role="status" aria-live="polite"></p>
 
       <div class="stack" id="s-setup">
+        <section class="card" aria-labelledby="s-targets-title">
+          <div class="card__head"><h2 class="card__title" id="s-targets-title">Target</h2></div>
+          <div class="stack" id="s-targets"></div>
+        </section>
+
         <section class="card" aria-labelledby="s-game-title">
           <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2></div>
           <div class="stack" id="s-game"></div>
@@ -208,9 +215,17 @@ export function sessionScreen(root) {
   // --- setup ---------------------------------------------------------------
 
   // The game is chosen here and remembered on the device for next time.
+  mountTargetPicker($('#s-targets'), {
+    targetId: options.targetId,
+    onChange: (targetId) => {
+      options.targetId = targetId;
+      saveTargetId(targetId);
+      renderSetup();
+    },
+  });
   const picker = mountGamePicker($('#s-game'), {
     game: options.game,
-    target: getTarget(),
+    target: getTarget(options.targetId),
     enabled: options.targetMode !== 'none',
     onChange: (game) => {
       options.game = game;
@@ -223,7 +238,9 @@ export function sessionScreen(root) {
     $('#s-sensitivity').value = String(options.redDelta);
     $('#s-dot').value = options.dotLimit;
     $('#s-target-mode').value = options.targetMode;
-    picker.set(options.game, options.targetMode !== 'none');
+    const target = getTarget(options.targetId);
+    picker.set(options.game, options.targetMode !== 'none', target);
+    $('#s-game-title').textContent = target.kind === 'zones' ? 'Scoring' : 'Game';
     const saved = appState.calibration;
     const item = $('#s-cal');
     item.className = '';
@@ -292,7 +309,7 @@ export function sessionScreen(root) {
       if (!finding) return;
       const image = finding.grabber.grab(video);
       const result = image
-        ? findTargetSquare(image.data, image.width, image.height, { frameShare: frameShare(getTarget()) })
+        ? findTargetSquare(image.data, image.width, image.height, finderOptions(getTarget(finding.targetId)))
         : { found: false, reason: 'nothing' };
       const state = lock.offer(result);
       finding.corners = state.corners;
@@ -310,7 +327,7 @@ export function sessionScreen(root) {
     finding.corners = null;
     drawFinding();
     setPhase('failed');
-    $('#s-find-saved').hidden = !calibrationFits(appState.calibration, finding.source, video);
+    $('#s-find-saved').hidden = !(calibrationFits(appState.calibration, finding.source, video) && getTarget(appState.calibration.targetId).id === finding.targetId);
     setStatus('error', title, detail);
   }
 
@@ -339,8 +356,8 @@ export function sessionScreen(root) {
     setPhase('finding');
     setStatus('info', 'Starting…', options.source === 'synthetic' ? '' : 'Your browser may ask for permission to use the camera.');
 
-    const { source, redDelta, dotLimit, targetMode, game } = options;
-    const opened = await startVideoSession(video, { source, synthetic: TEST_PATTERN });
+    const { source, redDelta, dotLimit, targetMode, game, targetId } = options;
+    const opened = await startVideoSession(video, { source, synthetic: { ...TEST_PATTERN, targetId } });
     if (disposed) {
       if (opened.ok) opened.session.stop();
       return;
@@ -360,6 +377,7 @@ export function sessionScreen(root) {
       source,
       settings: { redDelta, dotLimit },
       game,
+      targetId,
       video: opened.session,
       grabber: createFrameGrabber({ width: Math.min(FIND_WIDTH, video.videoWidth || FIND_WIDTH) }),
       corners: null,
@@ -370,7 +388,10 @@ export function sessionScreen(root) {
 
     if (targetMode === 'none') return begin(null);
     if (targetMode === 'saved') {
-      if (calibrationFits(appState.calibration, source, video)) return begin({ corners: appState.calibration.corners, by: 'saved' });
+      // Corners placed by hand belong to the target they were placed on.
+      if (calibrationFits(appState.calibration, source, video) && getTarget(appState.calibration.targetId).id === targetId) {
+        return begin({ corners: appState.calibration.corners, by: 'saved' });
+      }
       return showNotFound('No corners placed by hand fit this camera.', 'They are only used with the source and picture size they were made with. Try again to find the target automatically, or count only.');
     }
     lookForTarget();
@@ -383,12 +404,12 @@ export function sessionScreen(root) {
   function begin(target) {
     if (!finding) return;
     window.clearTimeout(finding.timer);
-    const { source, settings, video: videoSession, game: chosenGame } = finding;
+    const { source, settings, video: videoSession, game: chosenGame, targetId } = finding;
     const { redDelta, dotLimit } = settings;
     finding = null;
     setPhase('counting');
 
-    const calibration = target ? { corners: target.corners.map((corner) => ({ ...corner })), targetId: DEFAULT_TARGET_ID } : null;
+    const calibration = target ? { corners: target.corners.map((corner) => ({ ...corner })), targetId } : null;
     const mapper = calibration ? createMapper(calibration) : null;
     const scored = Boolean(mapper);
     // A game needs the target: without one, hits are only counted.
@@ -477,7 +498,10 @@ export function sessionScreen(root) {
       : live.calibratedBy === 'saved'
         ? 'Using the corners placed by hand: hits are placed on the target and scored.'
         : 'Target found: hits are placed on it and scored.';
-    const how = live.game && live.game.id !== 'bullseye' ? `${base} Game: ${gameLabel(live.game, live.mapper.target)}.` : base;
+    const how =
+      live.game && live.game.id !== 'bullseye'
+        ? `${base} ${live.game.id === 'zones' ? 'Target' : 'Game'}: ${gameLabel(live.game, live.mapper.target)}.`
+        : base;
     setStatus('ok', live.source === 'synthetic' ? 'Simulated session running.' : 'Session running.', how);
   }
 
@@ -531,6 +555,7 @@ export function sessionScreen(root) {
       const judged = judgeHit({ x: hit.targetX, y: hit.targetY }, live.mapper.target, live.game);
       hit.score = judged.ring;
       if (live.game.id !== 'bullseye') hit.points = judged.points;
+      if (live.game.id === 'zones') hit.zone = judged.zone;
       onGoal = judged.zone === 'on';
     }
     live.hits.push(hit);
@@ -741,7 +766,9 @@ export function sessionScreen(root) {
   $('#s-find-again').addEventListener('click', lookForTarget);
   $('#s-find-skip').addEventListener('click', () => begin(null));
   $('#s-find-saved').addEventListener('click', () => {
-    if (finding && calibrationFits(appState.calibration, finding.source, video)) begin({ corners: appState.calibration.corners, by: 'saved' });
+    if (finding && calibrationFits(appState.calibration, finding.source, video) && getTarget(appState.calibration.targetId).id === finding.targetId) {
+      begin({ corners: appState.calibration.corners, by: 'saved' });
+    }
   });
   $('#s-find-cancel').addEventListener('click', () => cancelFinding('user'));
   for (const id of ['#s-source', '#s-target-mode']) {

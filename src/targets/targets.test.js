@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { createMapper } from '../calibration/calibration.js';
+import { finderOptions, frameAspect, getTarget, loadTargetId, printableTargetSvg, saveTargetId, sheetSizeMm, TARGETS } from '../calibration/targets.js';
+import { describeJudged, gameLabel, gameRules, judgeHit, scoreGame, cleanGame } from '../games/games.js';
+import { summarizeSession } from '../sessions/metrics.js';
+import { shapeBounds, shapeContains, smoothClosed } from './shapes.js';
+import { zoneAt } from './zones.js';
+
+const zoneTargets = Object.values(TARGETS).filter((target) => target.kind === 'zones');
+const zoneId = (target, x, y) => zoneAt(target, x, y)?.id ?? null;
+
+describe('shapes', () => {
+  it('draws a smooth outline through every point given, sharp corners included', () => {
+    const points = [[0, 0], [10, 0, 1], [10, 10], [0, 10]];
+    const outline = smoothClosed(points, 6);
+    expect(outline).toHaveLength(24);
+    for (const [x, y] of points) expect(outline.some((p) => Math.hypot(p[0] - x, p[1] - y) < 1e-9)).toBe(true);
+  });
+
+  it('tells inside from outside for each kind of shape', () => {
+    expect(shapeContains({ type: 'circle', cx: 5, cy: 5, r: 2 }, 6, 6)).toBe(true);
+    expect(shapeContains({ type: 'circle', cx: 5, cy: 5, r: 2 }, 7, 7)).toBe(false);
+    expect(shapeContains({ type: 'circle', cx: 0, cy: 0, r: 2 }, 2, 0)).toBe(true); // on the edge counts
+    expect(shapeContains({ type: 'ellipse', cx: 0, cy: 0, rx: 10, ry: 2 }, 9, 0)).toBe(true);
+    expect(shapeContains({ type: 'ellipse', cx: 0, cy: 0, rx: 10, ry: 2 }, 0, 3)).toBe(false);
+    const square = { type: 'poly', points: [[0, 0], [10, 0], [10, 10], [0, 10]] };
+    expect(shapeContains(square, 5, 5)).toBe(true);
+    expect(shapeContains(square, 11, 5)).toBe(false);
+  });
+});
+
+describe('every target', () => {
+  it('fits a Letter and an A4 page inside 10 mm margins', () => {
+    for (const target of Object.values(TARGETS)) {
+      const sheet = sheetSizeMm(target);
+      expect(sheet.width, target.id).toBeLessThanOrEqual(190); // A4 is the narrower
+      expect(sheet.height, target.id).toBeLessThanOrEqual(259.4); // Letter is the shorter
+    }
+  });
+
+  it('prints as a sheet of its own size with a border', () => {
+    for (const target of Object.values(TARGETS)) {
+      const svg = printableTargetSvg(target);
+      const sheet = sheetSizeMm(target);
+      expect(svg).toContain(`width="${sheet.width}mm"`);
+      expect(svg).toContain(`stroke-width="${target.frameMm}"`);
+    }
+  });
+
+  it('tells the frame finder its shape', () => {
+    expect(frameAspect(getTarget('lr-10'))).toBe(1);
+    expect(finderOptions(getTarget('deer'))).toEqual({ frameShare: 5 / 184, frameShareTall: 5 / 244, aspect: 244 / 184 });
+  });
+
+  it('is remembered on the device, and an unknown one is the ring target', () => {
+    const items = new Map();
+    const storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+    expect(loadTargetId(storage)).toBe('lr-10');
+    expect(saveTargetId('deer', storage)).toBe(true);
+    expect(loadTargetId(storage)).toBe('deer');
+    expect(saveTargetId('moose', storage)).toBe(false);
+    expect(getTarget('moose').id).toBe('lr-10');
+  });
+});
+
+describe('targets made of zones', () => {
+  it('keep every shape clear of the border, where the app looks for white paper', () => {
+    for (const target of zoneTargets) {
+      for (const zone of target.zones) {
+        for (const shape of zone.shapes) {
+          const box = shapeBounds(shape);
+          expect(Math.max(-box.x0, box.x1), `${target.id} ${zone.id} sideways`).toBeLessThanOrEqual(target.widthMm / 2 - 13);
+          expect(Math.max(-box.y0, box.y1), `${target.id} ${zone.id} up and down`).toBeLessThanOrEqual(target.heightMm / 2 - 13);
+        }
+      }
+    }
+  });
+
+  it('print each zone’s points inside that zone', () => {
+    for (const target of zoneTargets) {
+      for (const zone of target.zones) {
+        expect(zoneId(target, zone.label.x, zone.label.y), `${target.id} ${zone.id}`).toBe(zone.id);
+      }
+    }
+  });
+
+  it('never give more than the target’s stated most for one hit', () => {
+    for (const target of zoneTargets) expect(Math.max(...target.zones.map((zone) => zone.points))).toBe(target.maxPoints);
+  });
+});
+
+describe('the deer', () => {
+  const deer = getTarget('deer');
+  it('scores the heart, the lungs, the rest of the animal, and nothing for a miss', () => {
+    expect(zoneId(deer, 22, 19)).toBe('heart');
+    expect(zoneId(deer, 5, 5)).toBe('lungs');
+    expect(zoneId(deer, -30, 10)).toBe('body');
+    expect(zoneId(deer, 29, 80)).toBe('body'); // a front leg
+    expect(zoneId(deer, 50, -40)).toBe('body'); // the neck
+    expect(zoneId(deer, -60, -60)).toBeNull(); // above the back
+    expect(zoneId(deer, 0, 70)).toBeNull(); // between the legs
+  });
+
+  it('does not count the antlers', () => {
+    expect(zoneId(deer, 70, -96)).toBeNull();
+  });
+});
+
+describe('the rescue target', () => {
+  const rescue = getTarget('rescue');
+  it('takes points away for the friend and gives most for the threat’s head', () => {
+    expect(zoneAt(rescue, 18, -52)).toMatchObject({ id: 'friend', points: -10 });
+    expect(zoneAt(rescue, -36, -70)).toMatchObject({ id: 'head', points: 10 });
+    expect(zoneAt(rescue, -55, 60)).toMatchObject({ id: 'threat', points: 5 });
+  });
+
+  it('puts the threat’s arm in front of the friend, and the friend in front of the threat’s body', () => {
+    expect(zoneId(rescue, 0, 16)).toBe('arm');
+    expect(zoneId(rescue, 0, 60)).toBe('friend');
+  });
+
+  it('leaves a gap between the two heads', () => {
+    expect(zoneId(rescue, -9.5, -62)).toBeNull();
+  });
+});
+
+describe('five dots', () => {
+  const dots = getTarget('dots');
+  it('scores the middle of a dot above the rest of it', () => {
+    expect(zoneAt(dots, 45, 70)).toMatchObject({ id: 'centre', points: 10 });
+    expect(zoneAt(dots, 45, 85)).toMatchObject({ id: 'dot', points: 6 });
+    expect(zoneId(dots, 0, 35)).toBeNull();
+  });
+});
+
+describe('scoring a zone target', () => {
+  const deer = getTarget('deer');
+  const rescue = getTarget('rescue');
+  // Saved hits are in target units: millimetres over the target's unitMm.
+  const at = (target, xMm, yMm) => ({ x: xMm / target.unitMm, y: yMm / target.unitMm });
+
+  it('has no game to choose: it always scores by its zones', () => {
+    expect(cleanGame({ id: 'ring', ring: 5 }, deer)).toEqual({ id: 'zones' });
+    expect(gameLabel(null, deer)).toBe('Deer');
+    expect(gameRules(null, deer)).toBe('Heart 10, Lungs 8, Elsewhere on the deer 3. A miss scores 0. The antlers do not count.');
+  });
+
+  it('judges and describes a hit', () => {
+    const heart = judgeHit(at(deer, 22, 19), deer, null);
+    expect(heart).toMatchObject({ zone: 'heart', points: 10, max: 10 });
+    expect(describeJudged(heart, null, deer)).toBe('Heart · 10 points');
+    const miss = judgeHit(at(deer, -60, -60), deer, null);
+    expect(describeJudged(miss, null, deer)).toBe('missed · 0 points');
+    const friend = judgeHit(at(rescue, 18, -52), rescue, null);
+    expect(describeJudged(friend, null, rescue)).toBe('The friend · −10 points');
+  });
+
+  it('adds up, counts by zone, and reads a total below zero as 0%', () => {
+    const totals = scoreGame([at(rescue, 18, -52), at(rescue, 18, -52), at(rescue, -36, -70), at(rescue, 80, 110)], rescue, null);
+    expect(totals).toMatchObject({ hits: 4, score: -10, maxScore: 40, accuracyPct: 0, onTarget: 3, onGoal: null });
+    expect(totals.zoneCounts).toEqual({ friend: 2, head: 1, off: 1 });
+  });
+
+  it('gives a session its totals and its group size in millimetres on the paper', () => {
+    const hits = [at(deer, 22, 19), at(deer, 5, 5), at(deer, -60, -60)].map((p) => ({ targetX: p.x, targetY: p.y }));
+    const summary = summarizeSession({ hits, scored: true, targetId: 'deer' });
+    expect(summary).toMatchObject({ score: 18, maxScore: 30, accuracyPct: 60, onTarget: 2, game: { id: 'zones' } });
+    expect(summary.groupMm).toBeCloseTo(Math.hypot(82, 79), 6);
+  });
+});
+
+describe('lining up on a tall frame', () => {
+  const corners = [
+    { x: 0.2, y: 0.1 },
+    { x: 0.8, y: 0.1 },
+    { x: 0.8, y: 0.9 },
+    { x: 0.2, y: 0.9 },
+  ];
+
+  it('puts the frame’s corners and middle where the target’s own sizes say', () => {
+    const mapper = createMapper({ corners, targetId: 'deer' });
+    const topLeft = mapper.imageToTarget(0.2, 0.1);
+    expect(topLeft.x).toBeCloseTo(-0.92, 9);
+    expect(topLeft.y).toBeCloseTo(-1.22, 9);
+    const middle = mapper.imageToTarget(0.5, 0.5);
+    expect(middle.x).toBeCloseTo(0, 9);
+    expect(middle.y).toBeCloseTo(0, 9);
+    const back = mapper.targetToImage(0.22, 0.19); // the heart
+    expect(mapper.imageToTarget(back.x, back.y).x).toBeCloseTo(0.22, 9);
+  });
+
+  it('leaves the ring target’s mapping as it was: 1 is the outer ring', () => {
+    const mapper = createMapper({ corners, targetId: 'lr-10' });
+    // The outer ring is 80 mm out on a 180 mm square: 80/90 of the way from the middle to the edge.
+    const edge = mapper.targetToImage(1, 0);
+    expect(edge.x).toBeCloseTo(0.5 + 0.3 * (80 / 90), 9);
+  });
+});

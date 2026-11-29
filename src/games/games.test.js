@@ -70,11 +70,11 @@ describe('scoreGame', () => {
   const places = [onRing(5), onRing(5), onRing(6), onRing(10), OFF];
 
   it('adds up Ring hunt points and counts the hits on the chosen ring', () => {
-    expect(scoreGame(places, T, HUNT_5)).toEqual({ hits: 5, score: 28, maxScore: 50, accuracyPct: 56, onGoal: 2 });
+    expect(scoreGame(places, T, HUNT_5)).toEqual({ hits: 5, score: 28, maxScore: 50, accuracyPct: 56, onGoal: 2, onTarget: 4, zoneCounts: { on: 2, near: 1, far: 1, off: 1 } });
   });
 
   it('scores the same hits as Bullseye when that is the game', () => {
-    expect(scoreGame(places, T, { id: 'bullseye' })).toEqual({ hits: 5, score: 26, maxScore: 50, accuracyPct: 52, onGoal: null });
+    expect(scoreGame(places, T, { id: 'bullseye' })).toEqual({ hits: 5, score: 26, maxScore: 50, accuracyPct: 52, onGoal: null, onTarget: 4, zoneCounts: { ring: 4, off: 1 } });
   });
 
   it('has no accuracy with no hits', () => {

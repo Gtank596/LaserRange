@@ -1,5 +1,6 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
 import { cleanGame, GAMES, neighbourRings, RING_HUNT_POINTS } from '../games/games.js';
+import { signedPoints } from '../targets/zones.js';
 import { icons } from './icons.js';
 import { ringBand, ringBandPath } from './targetOverlay.js';
 
@@ -32,7 +33,21 @@ function ringPickerSvg(ring, target) {
   return `<svg class="pick__target" viewBox="-104 -104 208 208" role="img" aria-label="Target with ring ${ring} picked. Tap a ring to pick it.">${bands.join('')}${numbers.join('')}</svg>`;
 }
 
+/** For a target made of zones there is no game to choose: show what each zone is worth. */
+function zonesHtml(target, enabled) {
+  const rows = target.zones
+    .slice()
+    .sort((a, b) => b.points - a.points)
+    .map((zone) => `<li class="zone-list__row zone-list__row--${zone.role}"><strong>${signedPoints(zone.points)}</strong><span>${zone.name}</span></li>`)
+    .join('');
+  return `
+    <ul class="zone-list" aria-label="Points for each part of the target">${rows}<li class="zone-list__row"><strong>0</strong><span>A miss</span></li></ul>
+    ${target.decorNote ? `<p class="fine-print">${target.decorNote}</p>` : ''}
+    ${enabled ? '' : `<p class="fine-print">Target is set to “No target: count only” under Detection settings, so hits will be counted but not scored.</p>`}`;
+}
+
 function html(game, target, enabled) {
+  if (target.kind === 'zones') return zonesHtml(target, enabled);
   const tiles = Object.values(GAMES)
     .map((item) => {
       const on = item.id === game.id;
@@ -78,9 +93,10 @@ function html(game, target, enabled) {
  * @param {{ ringCount: number }} [options.target]
  * @param {boolean} [options.enabled] false when the session will not use a target
  * @param {(game: { id: string, ring?: number }) => void} options.onChange called with every new choice
- * @returns {{ set(game: unknown, enabled?: boolean): void }}
+ * @returns {{ set(game: unknown, enabled?: boolean, target?: object): void }}
  */
-export function mountGamePicker(container, { game, target = TEN_RING_TARGET, enabled = true, onChange }) {
+export function mountGamePicker(container, { game, target: firstTarget = TEN_RING_TARGET, enabled = true, onChange }) {
+  let target = firstTarget;
   let current = cleanGame(game, target);
   let active = enabled;
   /** The ring last picked, kept while Bullseye is selected so switching back does not lose it. */
@@ -128,7 +144,8 @@ export function mountGamePicker(container, { game, target = TEN_RING_TARGET, ena
 
   render();
   return {
-    set(next, nextEnabled = active) {
+    set(next, nextEnabled = active, nextTarget = target) {
+      target = nextTarget;
       current = cleanGame(next, target);
       active = nextEnabled;
       render();

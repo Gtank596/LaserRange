@@ -1,4 +1,5 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
+import { SCREEN_PALETTE, zoneArtSvg } from '../targets/zones.js';
 
 const R = 100; // SVG units for a normalised radius of 1
 
@@ -28,6 +29,7 @@ export function ringBandPath(ring, target = TEN_RING_TARGET) {
  * @param {number | null} [options.goalRing] the ring to aim for, when the game has one
  */
 export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, goalRing = null }) {
+  if (target.kind === 'zones') return zoneOverlaySvg({ hits, label, target });
   const rings = [];
   for (let i = target.ringCount; i >= 2; i--) {
     const minor = i % 2 === 1 ? ' target__ring--minor' : '';
@@ -37,19 +39,30 @@ export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, g
   const cross = `<path class="target__cross" d="M${-R} 0H${R}M0 ${-R}V${R}"/>`;
   const goal = goalRing ? `<path class="target__goal" fill-rule="evenodd" d="${ringBandPath(goalRing, target)}"/>` : '';
 
-  const marks = hits
+  return `<svg class="target" viewBox="-106 -106 212 212" role="img" aria-label="${label}">${goal}${cross}${rings.join('')}${bull}${hitMarks(hits, R)}</svg>`;
+}
+
+/** Hit markers. `scale` turns a hit's target coordinates into the drawing's units. */
+function hitMarks(hits, scale) {
+  return hits
     .map((hit, i) => {
-      const cx = (hit.x * R).toFixed(1);
-      const cy = (hit.y * R).toFixed(1);
+      const cx = (hit.x * scale).toFixed(1);
+      const cy = (hit.y * scale).toFixed(1);
       const halo = i === hits.length - 1 ? `<circle class="target__hit-halo" cx="${cx}" cy="${cy}" r="7.5"/>` : '';
       const mark = hit.onGoal
-        ? `<rect class="target__hit target__hit--goal" x="${(hit.x * R - 3.6).toFixed(1)}" y="${(hit.y * R - 3.6).toFixed(1)}" width="7.2" height="7.2" transform="rotate(45 ${cx} ${cy})"/>`
+        ? `<rect class="target__hit target__hit--goal" x="${(hit.x * scale - 3.6).toFixed(1)}" y="${(hit.y * scale - 3.6).toFixed(1)}" width="7.2" height="7.2" transform="rotate(45 ${cx} ${cy})"/>`
         : `<circle class="target__hit" cx="${cx}" cy="${cy}" r="4"/>`;
       return `${halo}${mark}`;
     })
     .join('');
+}
 
-  return `<svg class="target" viewBox="-106 -106 212 212" role="img" aria-label="${label}">${goal}${cross}${rings.join('')}${bull}${marks}</svg>`;
+/** A target made of zones, drawn in its frame in millimetres, with hit markers. */
+function zoneOverlaySvg({ hits, label, target }) {
+  const w = target.widthMm;
+  const h = target.heightMm;
+  const frame = `<rect class="target__frame" x="${-w / 2 + 2}" y="${-h / 2 + 2}" width="${w - 4}" height="${h - 4}" rx="2"/>`;
+  return `<svg class="target target--tall" viewBox="${-w / 2 - 2} ${-h / 2 - 2} ${w + 4} ${h + 4}" role="img" aria-label="${label}">${frame}${zoneArtSvg(target, SCREEN_PALETTE)}${hitMarks(hits, target.unitMm)}</svg>`;
 }
 
 /**

@@ -35,8 +35,18 @@ const UNIT_SQUARE = [
 ];
 
 export const FIND_DEFAULTS = Object.freeze({
-  /** Border thickness as a share of the square's side (5 mm of 180 mm). */
+  /** Border thickness as a share of the frame's width (5 mm of 180 mm for the square target). */
   frameShare: 5 / 180,
+  /** The same as a share of the frame's height, for a frame that is not square. Null means the same as frameShare. */
+  frameShareTall: null,
+  /**
+   * The frame's height over its width, when it is known which target is being
+   * looked for (1 for the square one). A frame of clearly another shape is
+   * then turned down. Null accepts any shape.
+   */
+  aspect: null,
+  /** How far the measured shape may be from `aspect`, as a ratio, before it is another target. */
+  aspectTolerance: 1.18,
   /** A pixel is ink when it is darker than this share of the average around it. */
   darkRatio: 0.78,
   /** Half-size of the area averaged around each pixel, as a share of the picture's longer side. */
@@ -309,7 +319,9 @@ const median = (values) => {
 function looksLikeBorder(gray, width, height, corners, options) {
   const toImage = computeHomography(UNIT_SQUARE, corners);
   if (!toImage) return { ok: false, contrast: 1 };
-  const f = options.frameShare;
+  // Depth into the frame is a share of its height on the top and bottom sides, and of its width on the other two.
+  const fWide = options.frameShare;
+  const fTall = options.frameShareTall ?? options.frameShare;
   const sample = (u, v) => {
     const p = applyHomography(toImage, u, v);
     const x = Math.round(p.x - 0.5);
@@ -319,7 +331,8 @@ function looksLikeBorder(gray, width, height, corners, options) {
   // A point at distance `along` (0-1) down a side and `depth` in from it, for each of the four sides.
   const sides = [(a, d) => [a, d], (a, d) => [1 - d, a], (a, d) => [1 - a, 1 - d], (a, d) => [d, 1 - a]];
   let worst = 0;
-  for (const side of sides) {
+  for (const [index, side] of sides.entries()) {
+    const f = index % 2 === 0 ? fTall : fWide;
     const border = [];
     const inside = [];
     const outside = [];
@@ -347,9 +360,10 @@ function looksLikeBorder(gray, width, height, corners, options) {
  * @param {number} width
  * @param {number} height
  * @param {Partial<typeof FIND_DEFAULTS>} [overrides]
- * @returns {{ found: true, corners: Point[], contrast: number, sidePx: number } | { found: false, reason: 'nothing' | 'unclear' }}
+ * @returns {{ found: true, corners: Point[], contrast: number, sidePx: number } | { found: false, reason: 'nothing' | 'unclear' | 'shape' }}
  *   corners: top-left, top-right, bottom-right, bottom-left as 0-1 shares of the picture.
- *   reason 'nothing': no border-like shape at all; 'unclear': shapes were there but none looked like the printed border.
+ *   reason 'nothing': no border-like shape at all; 'unclear': shapes were there but none looked like the printed border;
+ *   'shape': a frame was there, but square when a tall one was asked for, or the other way round.
  */
 export function findTargetSquare(rgba, width, height, overrides = {}) {
   const options = { ...FIND_DEFAULTS, ...overrides };
@@ -373,6 +387,7 @@ export function findTargetSquare(rgba, width, height, overrides = {}) {
   if (candidates.length === 0) return { found: false, reason: 'nothing' };
 
   let best = null;
+  let otherShape = false;
   for (const group of candidates) {
     const outline = outlinePoints(labels, width, group);
     const hull = convexHull(outline);
@@ -387,12 +402,22 @@ export function findTargetSquare(rgba, width, height, overrides = {}) {
     const lengths = corners.map((p, i) => Math.hypot(corners[(i + 1) % 4].x - p.x, corners[(i + 1) % 4].y - p.y));
     if (Math.min(...lengths) < minSide) continue;
     if (Math.max(...lengths) > Math.min(...lengths) * 3) continue; // far too steep an angle to be useful
+    if (options.aspect) {
+      // Sides run top, right, bottom, left. A square target and a tall one differ by a third,
+      // far more than a camera a little off to one side changes the shape.
+      const measured = (lengths[1] + lengths[3]) / (lengths[0] + lengths[2]);
+      const off = measured / options.aspect;
+      if (off > options.aspectTolerance || off < 1 / options.aspectTolerance) {
+        otherShape = true;
+        continue;
+      }
+    }
     const check = looksLikeBorder(gray, width, height, corners, options);
     if (!check.ok) continue;
     const area = Math.abs(signedArea(corners));
     if (!best || area > best.area) best = { corners, area, contrast: check.contrast, sidePx: lengths.reduce((sum, value) => sum + value, 0) / 4 };
   }
-  if (!best) return { found: false, reason: 'unclear' };
+  if (!best) return { found: false, reason: otherShape ? 'shape' : 'unclear' };
   return {
     found: true,
     corners: best.corners.map((p) => ({ x: p.x / width, y: p.y / height })),

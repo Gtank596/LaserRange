@@ -19,6 +19,7 @@ import { getTarget } from '../calibration/targets.js';
  * @property {number} [targetY]
  * @property {number} [score]    the ring it landed on (its Bullseye value), 0 when outside the rings (scored sessions only)
  * @property {number} [points]   what the hit was worth in the session's game, when that is not Bullseye
+ * @property {string} [zone]     on a target made of zones: the zone it landed in, or 'off'
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)
@@ -50,7 +51,7 @@ import { getTarget } from '../calibration/targets.js';
  * The widest distance between any two hits, in millimetres on the paper
  * ("extreme spread"). Null with fewer than two hits.
  * @param {{ targetX: number, targetY: number }[]} hits
- * @param {{ outerRingRadiusMm: number }} target
+ * @param {{ unitMm: number }} target
  * @param {number} [printScale] how big the sheet actually printed (1 = full size)
  */
 export function groupSizeMm(hits, target, printScale = 1) {
@@ -62,7 +63,7 @@ export function groupSizeMm(hits, target, printScale = 1) {
       if (d > widest) widest = d;
     }
   }
-  return widest * target.outerRingRadiusMm * printScale;
+  return widest * target.unitMm * printScale;
 }
 
 /**
@@ -75,7 +76,7 @@ export function groupSizeMm(hits, target, printScale = 1) {
  */
 export function summarizeSession({ hits, scored, targetId, printScale, game }) {
   if (!scored) {
-    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, game: null };
+    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, game: null };
   }
   const target = getTarget(targetId ?? undefined);
   const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY }));
@@ -89,8 +90,10 @@ export function summarizeSession({ hits, scored, targetId, printScale, game }) {
     maxScore: totals.maxScore,
     accuracyPct: totals.accuracyPct,
     groupMm: groupSizeMm(hits, target, safePrintScale(printScale)),
-    /** Hits that landed inside the rings. */
-    onTarget: hits.filter((hit) => hit.score > 0).length,
+    /** Hits that were not misses: inside the rings, or in any zone. */
+    onTarget: totals.onTarget,
+    /** Hits by zone (see games/games.js judgeHit), misses under 'off'. */
+    zoneCounts: totals.zoneCounts,
     /** Hits on the chosen ring, in a game that has one; null otherwise. */
     onGoal: totals.onGoal,
     /** The game the totals were worked out for. */

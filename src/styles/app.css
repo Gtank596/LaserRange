@@ -1478,3 +1478,109 @@ details.card[open] > summary {
     animation: none;
   }
 }
+
+/* ---------- Targets ---------- */
+
+.target--tall {
+  max-width: 290px;
+}
+
+.target__frame {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.4;
+}
+
+.target-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.target-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: var(--space-2) 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.target-tile.is-on {
+  border: 2px solid var(--accent);
+  padding: calc(var(--space-2) - 1px) 3px;
+  background: rgba(99, 212, 175, 0.1);
+  color: var(--text);
+}
+
+.target-tile__thumb svg {
+  display: block;
+  width: auto;
+  height: 74px;
+}
+
+.target-tile__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.target-tile__name .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+/* What each part of a zone target is worth. */
+.zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zone-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+
+.zone-list__row strong {
+  min-width: 2.2em;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.zone-list__row--top {
+  border-color: var(--accent);
+}
+
+.zone-list__row--top strong {
+  color: var(--accent);
+}
+
+.zone-list__row--avoid {
+  border-style: dashed;
+  border-color: var(--hit);
+}
+
+.zone-list__row--avoid strong {
+  color: var(--hit);
+}

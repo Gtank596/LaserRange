@@ -29,10 +29,15 @@ function drawSheet({
   light = () => 1,
   width = WIDTH,
   height = HEIGHT,
+  // The sheet's frame in millimetres. Anything but the 180 mm square gets a grey shape in the middle, not rings.
+  sheet = { w: 180, h: 180 },
 }) {
   const toUnit = computeHomography(corners, UNIT);
   const random = mulberry32(7);
   const f = 5 / 180;
+  const fU = 5 / sheet.w;
+  const fV = 5 / sheet.h;
+  const tall = sheet.w !== sheet.h;
   const hair = 0.8 / 180;
   const shade = (x, y) => {
     const { x: u, y: v } = applyHomography(toUnit, x, y);
@@ -41,7 +46,10 @@ function drawSheet({
     const inSquare = u >= 0 && v >= 0 && u <= 1 && v <= 1;
     const edge = Math.min(u, v, 1 - u, 1 - v); // distance in from the square's edge
     if (style === 'solid') return inSquare ? ink : paper;
-    if (style === 'border' && inSquare && edge < f) return ink;
+    if (style === 'border' && inSquare && !tall && edge < f) return ink;
+    if (style === 'border' && inSquare && tall && (u < fU || 1 - u < fU || v < fV || 1 - v < fV)) return ink;
+    // A light grey figure, as on the deer and rescue sheets.
+    if (tall) return ((u - 0.5) / 0.3) ** 2 + ((v - 0.5) / 0.32) ** 2 < 1 ? 185 : paper;
     if (style === 'outline' && inSquare && edge < hair) return ink;
     // Ten thin rings, as printed.
     const r = Math.hypot(u - 0.5, v - 0.5);
@@ -212,5 +220,48 @@ describe('convexHull', () => {
       { x: 2, y: 0 },
     ]);
     expect(hull).toHaveLength(4);
+  });
+});
+
+describe('a tall frame (the deer, rescue and dots sheets)', () => {
+  const TALL = { w: 184, h: 244 };
+  const tallOptions = { frameShare: 5 / 184, frameShareTall: 5 / 244, aspect: 244 / 184 };
+  const squareOptions = { frameShare: 5 / 180, aspect: 1 };
+  const tallOn = [
+    { x: 130, y: 174 },
+    { x: 350, y: 174 },
+    { x: 350, y: 466 },
+    { x: 130, y: 466 },
+  ];
+  // Seen from one side and tilted a little.
+  const tallAngled = [
+    { x: 142, y: 186 },
+    { x: 348, y: 170 },
+    { x: 361, y: 470 },
+    { x: 128, y: 452 },
+  ];
+
+  it('is found, with its grey figure inside, square-on and at an angle', () => {
+    for (const corners of [tallOn, tallAngled]) {
+      const result = findTargetSquare(drawSheet({ corners, sheet: TALL }), WIDTH, HEIGHT, tallOptions);
+      expect(result.found).toBe(true);
+      expect(worstError(result, corners)).toBeLessThan(1.5);
+    }
+  });
+
+  it('is turned down, and said to be another shape, when the square target was chosen', () => {
+    const result = findTargetSquare(drawSheet({ corners: tallOn, sheet: TALL }), WIDTH, HEIGHT, squareOptions);
+    expect(result).toEqual({ found: false, reason: 'shape' });
+  });
+
+  it('turns down the square sheet when a tall target was chosen', () => {
+    const result = findTargetSquare(drawSheet({ corners: squareOn }), WIDTH, HEIGHT, tallOptions);
+    expect(result).toEqual({ found: false, reason: 'shape' });
+  });
+
+  it('still finds the square sheet when told it is square, straight on and at an angle', () => {
+    for (const corners of [squareOn, angled]) {
+      expect(findTargetSquare(drawSheet({ corners }), WIDTH, HEIGHT, squareOptions).found).toBe(true);
+    }
   });
 });
