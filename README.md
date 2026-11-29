@@ -600,8 +600,9 @@ it worked.
 Things in this run that are not explained or not checked:
 
 - **38 of the 58 hits were misses,** 10 of them round the star before it went down and 8 on the black border.
-  The cartridge was set off by hand, so that may simply be aim. Whether any of them looked like a hit to the
-  eye was not said, and an export cannot tell.
+  Gabriel was asked whether any of them had looked like a hit to the eye: no, "just my aim" (the cartridge was
+  set off by hand). So nothing in this run suggests a hit was put in the wrong place. That is his recollection
+  of a run, not a check of each hit against a known aim point.
 - **The first hit is the one weak one:** strength 0.05, one frame, a pixel of 239, 187, 199, placed about 5 mm
   above the sheet's border, at the edge of the area the app watches (which reaches 4% past the frame). It
   came 2 s before the first full-strength hit. It may be the edge of a flash that landed above the sheet. It
