@@ -11,8 +11,10 @@ import { startVideoSession } from '../../camera/videoSession.js';
 import { confidenceWord, DEFAULT_DETECTION_PARAMS, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
 import { callables, callAfter, callBanner, cleanGame, describeJudged, firstCall, gameLabel, GOAL_ZONES, goalMarkLabel, isOver, isStateful, judgeHit, saveGame, spokenLine } from '../../games/games.js';
+import { canShoot, cleanPlayers, hasEnd, HITS_EACH_CHOICES, matchAfterHit, matchRules, matchSetup, newMatch, passTurn, playerHeadline, savePlayers, TURN_CHOICES, turnLeft, turnLine } from '../../games/match.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
+import { bestFor, newBests } from '../../sessions/records.js';
 import { createSkipCounter } from '../../sessions/skips.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
@@ -111,6 +113,11 @@ export function sessionScreen(root) {
           <div class="stack" id="s-game"></div>
         </section>
 
+        <section class="card" aria-labelledby="s-players-title">
+          <div class="card__head"><h2 class="card__title" id="s-players-title">Players</h2></div>
+          <div class="stack" id="s-players"></div>
+        </section>
+
         <section class="card" aria-labelledby="s-ready-title">
           <div class="card__head"><h2 class="card__title" id="s-ready-title">Before you start</h2></div>
           <ul class="checklist">
@@ -166,8 +173,12 @@ export function sessionScreen(root) {
         <div class="stack" id="s-counting">
         <section class="stats" aria-label="Session so far">
           <div class="stat" id="s-hits-tile"><span class="stat__value" id="s-hits">0</span><span class="stat__label">Hits</span></div>
-          <div class="stat"><span class="stat__value" id="s-score">–</span><span class="stat__label">Score</span></div>
+          <div class="stat"><span class="stat__value" id="s-score">–</span><span class="stat__label" id="s-score-label">Score</span></div>
           <div class="stat"><span class="stat__value" id="s-time">0:00</span><span class="stat__label">Time</span></div>
+        </section>
+        <section class="match" id="s-match" hidden aria-label="The two players">
+          <div class="match__players" id="s-match-board"></div>
+          <div class="match__turn"><span id="s-match-turn" aria-live="polite"></span><button class="btn btn--secondary" id="s-pass" type="button"></button></div>
         </section>
         <div class="call" id="s-call" hidden aria-live="assertive">
           <span class="call__label" id="s-call-label">Hit</span>
@@ -229,6 +240,10 @@ export function sessionScreen(root) {
   let live = null;
   /** @type {null | import('../../sessions/metrics.js').SessionRecord} the session just finished */
   let finished = null;
+  /** The records the session just finished set (sessions/records.js). */
+  let finishedBests = [];
+  /** The sessions saved on this device, for personal bests. Read once; a session finished here is added by hand. */
+  let saved = [];
   let deleteArmed = 0;
 
   function show(name) {
@@ -264,7 +279,79 @@ export function sessionScreen(root) {
     onChange: (game) => {
       options.game = game;
       saveGame(game);
+      // The match is decided differently in a game with an end.
+      renderPlayers();
     },
+    best: (target, game) => bestFor(saved, target.id, game.id),
+  });
+  getSessionStore()
+    .then((store) => store.list())
+    .then((list) => {
+      if (disposed) return;
+      saved = list;
+      picker.refresh();
+    })
+    .catch(() => {
+      // Without the saved sessions there are no bests to show; everything else works.
+    });
+
+  /** The Players card: one player or two, and for two, their names and how they take turns. */
+  function renderPlayers() {
+    const players = options.players;
+    const two = players.count === 2;
+    const game = cleanGame(options.game, getTarget(options.targetId));
+    const choice = (count, label) => {
+      const on = players.count === count;
+      return `<button class="btn ${on ? 'btn--primary' : 'btn--secondary'}" type="button" role="radio" aria-checked="${on}" data-count="${count}">${on ? icons.check : ''}${label}</button>`;
+    };
+    const option = (value, label, chosen) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${label}</option>`;
+    const settings = !two
+      ? ''
+      : `
+      <div class="controls">
+        <div class="field"><label for="s-name-0">Goes first</label><input id="s-name-0" data-name="0" type="text" maxlength="14" autocomplete="off" value="${players.names[0]}" /></div>
+        <div class="field"><label for="s-name-1">Goes second</label><input id="s-name-1" data-name="1" type="text" maxlength="14" autocomplete="off" value="${players.names[1]}" /></div>
+        <div class="field"><label for="s-turn">A turn is</label><select id="s-turn">${TURN_CHOICES.map((turn) => option(turn, turn === 'all' ? 'The whole go' : `${turn} hits`, players.turn)).join('')}</select></div>
+        ${hasEnd(game) ? '' : `<div class="field"><label for="s-each">Hits each</label><select id="s-each">${HITS_EACH_CHOICES.map((count) => option(count, `${count} hits`, players.hitsEach)).join('')}</select></div>`}
+      </div>
+      <label class="toggle"><input type="checkbox" id="s-turn-voice"${players.voice ? ' checked' : ''} /><span>Say whose turn it is out loud</span></label>
+      <p class="fine-print">${
+        options.targetMode === 'none'
+          ? 'Two players need the target. Target is set to “No target: count only” under Detection settings, so hits will only be counted.'
+          : `${matchRules(players, game)} A turn counts the hits the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`
+      }</p>`;
+    $('#s-players').innerHTML = `<div class="actions" role="radiogroup" aria-label="How many players">${choice(1, 'One player')}${choice(2, 'Two players')}</div>${settings}`;
+  }
+
+  /** Takes a change to the players, remembers it, and draws the card again unless told not to (while a name is being typed). */
+  function setPlayers(change, redraw = true) {
+    options.players = cleanPlayers({ ...options.players, ...change });
+    savePlayers(options.players);
+    if (redraw) renderPlayers();
+  }
+
+  $('#s-players').addEventListener('click', (event) => {
+    const button = /** @type {Element} */ (event.target).closest('[data-count]');
+    if (!button) return;
+    const count = Number(button.getAttribute('data-count'));
+    if (count !== options.players.count) setPlayers({ count });
+    $(`#s-players [data-count="${count}"]`)?.focus();
+  });
+  $('#s-players').addEventListener('input', (event) => {
+    const input = /** @type {HTMLInputElement} */ (event.target);
+    if (!input.matches?.('[data-name]')) return;
+    const names = [...options.players.names];
+    names[Number(input.getAttribute('data-name'))] = input.value;
+    setPlayers({ names }, false);
+  });
+  $('#s-players').addEventListener('change', (event) => {
+    const el = /** @type {HTMLInputElement | HTMLSelectElement} */ (event.target);
+    if (el.id === 's-turn') setPlayers({ turn: el.value === 'all' ? 'all' : Number(el.value) });
+    else if (el.id === 's-each') setPlayers({ hitsEach: Number(el.value) });
+    else if (el.id === 's-turn-voice') setPlayers({ voice: /** @type {HTMLInputElement} */ (el).checked });
+    // A name left empty goes back to "Player 1".
+    else if (el.matches?.('[data-name]')) renderPlayers();
+    if (el.id) $(`#${el.id}`)?.focus();
   });
 
   function renderSetup() {
@@ -274,16 +361,17 @@ export function sessionScreen(root) {
     $('#s-target-mode').value = options.targetMode;
     const target = getTarget(options.targetId);
     picker.set(options.game, options.targetMode !== 'none', target);
-    const saved = appState.calibration;
+    renderPlayers();
+    const placed = appState.calibration;
     const item = $('#s-cal');
     item.className = '';
     if (options.targetMode === 'none') {
       item.innerHTML = `${icons.circle}<span>No target: hits are counted, not scored <small>Chosen under Detection settings.</small></span>`;
     } else if (options.targetMode === 'saved') {
       item.innerHTML =
-        saved && saved.source === options.source
-          ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(saved.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`
-          : `${icons.circle}<span>No corners have been placed by hand${saved ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`;
+        placed && placed.source === options.source
+          ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(placed.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`
+          : `${icons.circle}<span>No corners have been placed by hand${placed ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`;
     } else {
       item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. Other sheets can stay on the wall beside it: the app picks out the one chosen above by the marks in its corners. If it cannot find it, you can still count hits without scores.</small></span>`;
     }
@@ -424,7 +512,10 @@ export function sessionScreen(root) {
     readOptions();
     // A browser only lets a page speak if it first does so from a tap. This is that tap.
     const chosen = cleanGame(options.game, getTarget(options.targetId));
-    if (isStateful(chosen) && chosen.voice) voice.prime();
+    // Two players, when there is a target to score them on (games/match.js).
+    const setup = options.targetMode === 'none' ? null : matchSetup(options.players);
+    const players = setup ? { ...setup, voice: options.players.voice } : null;
+    if ((isStateful(chosen) && chosen.voice) || players?.voice) voice.prime();
     starting = true;
     finished = null;
     show('live');
@@ -452,6 +543,7 @@ export function sessionScreen(root) {
       source,
       settings: { redDelta, dotLimit },
       game,
+      players,
       targetId,
       video: opened.session,
       grabber: createFrameGrabber({ width: Math.min(FIND_WIDTH, video.videoWidth || FIND_WIDTH) }),
@@ -479,7 +571,7 @@ export function sessionScreen(root) {
   function begin(target) {
     if (!finding) return;
     window.clearTimeout(finding.timer);
-    const { source, settings, video: videoSession, game: chosenGame, targetId } = finding;
+    const { source, settings, video: videoSession, game: chosenGame, players: chosenPlayers, targetId } = finding;
     const { redDelta, dotLimit } = settings;
     finding = null;
     setPhase('counting');
@@ -491,12 +583,17 @@ export function sessionScreen(root) {
     const game = scored ? cleanGame(chosenGame, mapper.target) : null;
     // Called shot, 301 and Clear the stall keep track of where they have got to (games/games.js).
     const tracking = isStateful(game);
+    // Two players need the target too: without one there is nothing to score them on.
+    const players = scored ? chosenPlayers : null;
+    const match = players ? newMatch(mapper.target, game) : null;
+    $('#s-match').hidden = !match;
+    $('#s-score-label').textContent = match ? 'Left this turn' : 'Score';
     $('#s-target-card').hidden = !scored;
     $('#s-target-tag').hidden = source !== 'synthetic';
     $('#s-game-tag').hidden = !game || game.id === 'bullseye';
     $('#s-game-tag').textContent = game ? gameLabel(game, mapper.target) : '';
     $('#s-legend').innerHTML = targetLegend({ goalLabel: game ? goalMarkLabel(game, mapper.target) : null });
-    $('#s-goal').hidden = !(game && ['ring', 'call', 'clear'].includes(game.id));
+    $('#s-goal').hidden = !(game && !match && ['ring', 'call', 'clear'].includes(game.id));
     $('#s-call').hidden = !tracking;
     $('#s-preview').classList.toggle('preview--compact', scored);
     $('#s-hits').textContent = '0';
@@ -527,7 +624,11 @@ export function sessionScreen(root) {
       // Called shot: the spot being called now (see games/games.js callables).
       call: null,
       // Where the game has got to: what the next hit is judged against, and saved with it (games/games.js).
+      // With two players it is where the game of the player whose turn it is has got to.
       callId: null,
+      // Two players: their names and how they take turns, and whose turn it is (games/match.js). Null with one.
+      players,
+      match,
       // How big the sheet printed, from the bar measurement entered on the print screen (1 if none).
       printScale: scored ? loadPrintScale() : 1,
       hits: [],
@@ -572,7 +673,7 @@ export function sessionScreen(root) {
       }),
       timer: window.setInterval(renderLive, UI_REFRESH_MS),
     };
-    if (tracking) advance(null);
+    if (tracking || match) advance(null);
     showRunning();
     renderPauseButton();
     $('#s-awake').textContent = '';
@@ -596,24 +697,71 @@ export function sessionScreen(root) {
    */
   function advance(judged) {
     const target = live.mapper.target;
+    const game = live.game;
     const before = live.callId;
-    live.callId = judged ? callAfter(target, live.game, before, judged) : firstCall(target, live.game);
+    const lines = [];
+    let turnChanged = false;
+    if (live.match) {
+      const shooter = live.match.now;
+      if (judged) {
+        turnChanged = matchAfterHit(live.match, live.players, target, game, judged).changed;
+        // What the hit did, for the player who made it. In Called shot that is their next call, which is of no
+        // use to say when the turn is going to the other player.
+        if (game.voice && isStateful(game) && !(game.id === 'call' && (turnChanged || live.match.over))) lines.push(spokenLine(target, game, judged, live.match.per[shooter].call));
+      }
+      live.callId = live.match.per[live.match.now].call;
+      const newTurn = turnChanged || !judged;
+      if (live.match.over) {
+        const { match: result, players: parts } = summarizeSession(draftRecord());
+        if (live.players.voice) lines.push(result.winner === 'draw' ? 'A draw' : result.winner === null ? 'Match over' : `${parts[result.winner].name} wins`);
+      } else if (newTurn && live.players.voice) {
+        lines.push(turnLine(live.match, live.players, target, game));
+      } else if (newTurn && game.voice && game.id === 'call') {
+        lines.push(callBanner(target, game, live.callId)?.text);
+      }
+    } else {
+      live.callId = judged ? callAfter(target, game, before, judged) : firstCall(target, game);
+      if (game.voice) lines.push(spokenLine(target, game, judged, live.callId));
+    }
+    showCall(before, turnChanged);
+    say(lines);
+  }
+
+  /** Shows where the game has got to in the big line, with a flourish when it has changed. */
+  function showCall(before, turnChanged = false) {
+    const target = live.mapper.target;
     live.call = live.game.id === 'call' ? (callables(target).find((item) => item.id === live.callId) ?? null) : null;
     const banner = callBanner(target, live.game, live.callId);
-    if (banner) {
-      $('#s-call-label').textContent = banner.label;
-      $('#s-call-name').textContent = banner.text;
-      if (live.callId !== before) {
-        const box = $('#s-call');
-        box.classList.remove('is-new');
-        void box.offsetWidth;
-        box.classList.add('is-new');
-      }
+    if (!banner) return;
+    $('#s-call-label').textContent = banner.label;
+    $('#s-call-name').textContent = banner.text;
+    if (live.callId !== before || turnChanged) {
+      const box = $('#s-call');
+      box.classList.remove('is-new');
+      void box.offsetWidth;
+      box.classList.add('is-new');
     }
-    if (live.game.voice) {
-      const line = spokenLine(target, live.game, judged, live.callId);
-      if (line) voice.say(line);
-    }
+  }
+
+  /** Says a few lines as one, so that a later line does not cut an earlier one off. */
+  function say(lines) {
+    const text = lines
+      .filter(Boolean)
+      .map((line) => (/[.!?]$/.test(line) ? line : `${line}.`))
+      .join(' ');
+    if (text) voice.say(text);
+  }
+
+  /** Two players: hands the turn to the other player by hand. */
+  function pass() {
+    if (!live?.match || live.paused) return;
+    const before = live.callId;
+    if (!passTurn(live.match, live.players, live.game).changed) return;
+    live.callId = live.match.per[live.match.now].call;
+    showCall(before, true);
+    if (live.players.voice) say([turnLine(live.match, live.players, live.mapper.target, live.game)]);
+    else if (live.game.voice && live.game.id === 'call') say([callBanner(live.mapper.target, live.game, live.callId)?.text]);
+    renderLive();
   }
 
   function showRunning() {
@@ -686,13 +834,15 @@ export function sessionScreen(root) {
       if (live.game.id !== 'bullseye') hit.points = judged.points;
       // Where the game had got to when it landed, so the session can be scored again later.
       if (live.callId !== null) hit.call = live.callId;
+      // Two players: whose hit it was.
+      if (live.match) hit.player = live.match.now;
       onGoal = GOAL_ZONES.includes(judged.zone) || judged.zone === 'out';
     }
     live.hits.push(hit);
-    if (judged && isStateful(live.game)) {
+    if (judged && (isStateful(live.game) || live.match)) {
       advance(judged);
-      if (isOver(live.mapper.target, live.game, live.callId)) {
-        // The game is finished: end the session, once this hit has been dealt with.
+      if (live.match ? live.match.over : isOver(live.mapper.target, live.game, live.callId)) {
+        // The game, or the match, is finished: end the session, once this hit has been dealt with.
         const session = live;
         window.setTimeout(() => {
           if (live === session) finish('done');
@@ -715,14 +865,40 @@ export function sessionScreen(root) {
   }
 
   function draftRecord() {
-    return { hits: live.hits, scored: live.scored, targetId: live.calibration?.targetId ?? null, printScale: live.printScale, game: live.game };
+    return {
+      hits: live.hits,
+      scored: live.scored,
+      targetId: live.calibration?.targetId ?? null,
+      printScale: live.printScale,
+      game: live.game,
+      ...(live.players ? { players: matchSetup(live.players) } : {}),
+    };
   }
 
   function renderLive() {
     if (!live) return;
     const summary = summarizeSession(draftRecord());
     $('#s-hits').textContent = String(summary.hits);
-    $('#s-score').textContent = summary.scored ? String(summary.score) : '–';
+    if (live.match) {
+      // Two players: the middle tile counts the turn down, and the scoreboard carries the scores.
+      const left = turnLeft(live.match, live.players, live.game);
+      $('#s-score').textContent = left === null ? '–' : String(left);
+      $('#s-match-board').innerHTML = summary.players
+        .map((part, i) => {
+          const headline = playerHeadline(part, summary.game);
+          const now = i === live.match.now && !live.match.over;
+          return `<div class="match__player${now ? ' is-now' : ''}"><span class="match__name">${now ? icons.play : ''}${part.name}</span><strong class="match__value">${headline.value}</strong><small>${headline.unit} · ${part.hits} hit${part.hits === 1 ? '' : 's'}</small></div>`;
+        })
+        .join('');
+      const name = live.players.names[live.match.now];
+      $('#s-match-turn').textContent = live.match.over ? 'The match is over' : left === null ? `${name} is up, for the whole go` : `${name} is up: ${left} hit${left === 1 ? '' : 's'} left this turn`;
+      const other = 1 - live.match.now;
+      const passButton = $('#s-pass');
+      passButton.hidden = live.match.over || !canShoot(live.match, live.players, live.game, other);
+      passButton.textContent = `Pass to ${live.players.names[other]}`;
+    } else {
+      $('#s-score').textContent = summary.scored ? String(summary.score) : '–';
+    }
     $('#s-time').textContent = formatClock(live.clock.elapsed(performance.now()));
 
     // Hold a "not counting" state briefly so a single odd frame is still readable.
@@ -738,7 +914,8 @@ export function sessionScreen(root) {
       const where = live.scored
         ? describeJudged(judgeHit({ x: last.targetX, y: last.targetY }, live.mapper.target, live.game, last.call), live.game, live.mapper.target)
         : 'counted';
-      $('#s-last').textContent = `Hit ${live.hits.length}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
+      const who = live.match ? ` (${live.players.names[last.player === 1 ? 1 : 0]})` : '';
+      $('#s-last').textContent = `Hit ${live.hits.length}${who}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
     }
     if (summary.game?.id === 'ring') {
       $('#s-goal').innerHTML = `${icons.target}<span>${summary.goalName}: <strong>${summary.onGoal}</strong> of ${summary.hits}</span>`;
@@ -751,7 +928,8 @@ export function sessionScreen(root) {
     }
 
     if (live.scored) {
-      const { points, goalRing, goalShape, downShapes } = targetPoints(draftRecord());
+      // With two players the picture is the one whose turn it is: their hits, and their stall.
+      const { points, goalRing, goalShape, downShapes } = targetPoints(draftRecord(), live.match ? { player: live.match.now } : {});
       // In Called shot the spot being called is picked out: a ring's band, or a shape on a zone target.
       const calledRing = live.call?.ring ?? null;
       $('#s-target').innerHTML = targetOverlaySvg({
@@ -836,6 +1014,8 @@ export function sessionScreen(root) {
       scored: session.scored,
       targetId: session.calibration?.targetId ?? null,
       ...(session.scored ? { printScale: session.printScale, calibratedBy: session.calibratedBy, game: session.game } : {}),
+      // Two players: their names and how they took turns. Each hit says whose it was (`player`).
+      ...(session.players ? { players: matchSetup(session.players) } : {}),
       settings: session.settings,
       // More than one sheet was in the picture when the session lined up.
       ...(session.sheetsInView > 1 ? { sheetsInView: session.sheetsInView } : {}),
@@ -846,6 +1026,7 @@ export function sessionScreen(root) {
       hits: session.hits,
     };
     finished = record;
+    finishedBests = newBests(record, saved);
 
     const why =
       reason === 'hidden'
@@ -866,6 +1047,7 @@ export function sessionScreen(root) {
     try {
       const store = await getSessionStore();
       await store.save(record);
+      saved = [record, ...saved.filter((item) => item.id !== record.id)];
       if (!silent && !disposed) showResults('ok', 'Session saved on this device.', why, { saved: true });
     } catch (error) {
       if (!silent && !disposed) {
@@ -878,7 +1060,7 @@ export function sessionScreen(root) {
   }
 
   function showResults(kind, title, detail, { saved, retry = false }) {
-    $('#s-summary').innerHTML = sessionSummaryHtml(finished);
+    $('#s-summary').innerHTML = sessionSummaryHtml(finished, { bests: saved ? finishedBests : [] });
     $('#s-retry').hidden = !retry;
     const deleteBtn = $('#s-delete');
     deleteBtn.hidden = !saved;
@@ -900,6 +1082,7 @@ export function sessionScreen(root) {
     try {
       const store = await getSessionStore();
       await store.remove(finished.id);
+      saved = saved.filter((item) => item.id !== finished.id);
       button.hidden = true;
       setStatus('info', 'Session deleted.', 'It is still shown below until you leave this screen.');
     } catch {
@@ -916,6 +1099,7 @@ export function sessionScreen(root) {
   $('#s-start').addEventListener('click', start);
   $('#s-stop').addEventListener('click', () => finish('user'));
   $('#s-pause').addEventListener('click', () => setPaused(!live?.paused));
+  $('#s-pass').addEventListener('click', pass);
   $('#s-again').addEventListener('click', () => {
     show('setup');
     renderSetup();

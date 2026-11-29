@@ -2,8 +2,11 @@ import { CHECK_BAR_MM, safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
 import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
+import { hasEnd, matchRules, matchSetup, playerHeadline } from '../games/match.js';
 import { describeFlashLengths, flashLengths, summarizeSession } from '../sessions/metrics.js';
+import { describePerformance } from '../sessions/records.js';
 import { describeSkips } from '../sessions/skips.js';
+import { icons } from './icons.js';
 import { targetLegend, targetOverlaySvg } from './targetOverlay.js';
 
 // Shared markup for showing a session: used by the results at the end of a
@@ -33,6 +36,7 @@ export function sessionTagsHtml(session) {
   const tags = [];
   if (session.simulated) tags.push('<span class="tag">Simulated</span>');
   if (!session.scored) tags.push('<span class="tag tag--plain">Not scored</span>');
+  if (session.scored && matchSetup(session.players)) tags.push('<span class="tag tag--plain">2 players</span>');
   const game = sessionGame(session);
   if (game && game.id !== 'bullseye') tags.push(`<span class="tag tag--game">${gameLabel(game, getTarget(session.targetId ?? undefined))}</span>`);
   return tags.join('');
@@ -44,6 +48,20 @@ export function sessionTagsHtml(session) {
  * hits on the chosen ring, calls hit, points left in 301, things knocked down.
  */
 export function sessionStatsHtml(summary, label = 'Session summary') {
+  if (summary.players) {
+    // Two players: the hits, and how each of them did. The winner's tile is outlined.
+    const tiles = summary.players
+      .map((part, i) => {
+        const headline = playerHeadline(part, summary.game);
+        return `<div class="stat${summary.match.winner === i ? ' stat--goal' : ''}"><span class="stat__value">${headline.value}</span><span class="stat__label">${part.name}: ${headline.unit}</span></div>`;
+      })
+      .join('');
+    return `
+    <section class="stats" aria-label="${label}">
+      <div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Hits</span></div>
+      ${tiles}
+    </section>`;
+  }
   const score = summary.scored ? summary.score : '–';
   const accuracy = summary.scored && summary.accuracyPct !== null ? `${summary.accuracyPct}%` : '–';
   const third =
@@ -69,10 +87,14 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
  * and counted: on the ring target that is just outside the outer ring, on a
  * tall sheet it is the frame. In a game with a goal, each point says whether
  * it is on it.
+ * @param {object} session
+ * @param {{ player?: number }} [options] player: with two players, show only this one's hits (0 or 1)
  */
-export function targetPoints(session) {
+export function targetPoints(session, { player } = {}) {
   const target = getTarget(session.targetId ?? undefined);
   const game = sessionGame(session);
+  const both = Boolean(matchSetup(session.players));
+  if (both && player !== undefined) session = { ...session, hits: session.hits.filter((hit) => (hit.player === 1 ? 1 : 0) === player) };
   const onDrawing =
     target.kind === 'zones'
       ? (hit) => Math.abs(hit.targetX) <= target.widthMm / 2 / target.unitMm && Math.abs(hit.targetY) <= target.heightMm / 2 / target.unitMm
@@ -80,7 +102,8 @@ export function targetPoints(session) {
   const inView = session.hits.filter(onDrawing);
   // Clear the stall: what was down once the last hit had landed.
   const last = session.hits[session.hits.length - 1];
-  const down = game?.id === 'clear' && last ? downShapes(target, game, callAfter(target, game, last.call, judgeHit({ x: last.targetX, y: last.targetY }, target, game, last.call))) : [];
+  // With two players each has a stall of their own, so nothing is drawn as down unless one player is being shown.
+  const down = game?.id === 'clear' && last && !(both && player === undefined) ? downShapes(target, game, callAfter(target, game, last.call, judgeHit({ x: last.targetX, y: last.targetY }, target, game, last.call))) : [];
   return {
     points: inView.map((hit) => ({
       x: hit.targetX,
@@ -142,16 +165,53 @@ function groupBasis(session) {
     : `using the sheet’s check bar measured at ${Math.round(scale * CHECK_BAR_MM * 10) / 10} mm`;
 }
 
+/** With two players: who won, and how each of them did. */
+function matchHtml(summary) {
+  const { match, players, game } = summary;
+  const result = !match.done ? 'Not played out, so there is no winner' : match.winner === 'draw' ? 'A draw' : `${players[match.winner].name} wins`;
+  const rows = players
+    .map((part, i) => {
+      const headline = playerHeadline(part, game);
+      const share = !hasEnd(game) && game.id !== 'call' && part.accuracyPct !== null ? ` <small>${part.accuracyPct}% of the points</small>` : '';
+      return `<tr><td>${part.name}${match.winner === i ? ' <small>winner</small>' : ''}</td><td>${part.hits}</td><td>${headline.value} ${headline.unit}${share}</td></tr>`;
+    })
+    .join('');
+  return `
+    <section class="card">
+      <div class="card__head"><h2 class="card__title">Match</h2></div>
+      <p class="match-result">${match.done && match.winner !== 'draw' ? icons.trophy : icons.info}<strong>${result}</strong></p>
+      <table class="hit-table">
+        <thead><tr><th scope="col">Player</th><th scope="col">Hits</th><th scope="col">Result</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p class="fine-print">${matchRules(match, game)}${hasEnd(game) ? ` A turn was ${match.turn === 'all' ? 'the whole go' : `${match.turn} hits`}.` : ''}</p>
+    </section>`;
+}
+
+/** A record the session set (sessions/records.js), as a line at the top of its results. */
+function bestsHtml(bests) {
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  return bests
+    .map(({ performance, previous }) => {
+      const title = `${previous ? 'New best' : 'First on record'}${performance.by ? ` for ${performance.by}` : ''}.`;
+      const rest = previous ? `. The best before was ${describePerformance(previous)}${previous.by ? ` (${previous.by})` : ''}.` : ', the first in this game on this target.';
+      return `<p class="banner banner--ok" role="note">${icons.trophy}<span><strong>${title}</strong> ${capital(describePerformance(performance))}${rest}</span></p>`;
+    })
+    .join('');
+}
+
 function hitRowsHtml(session) {
   const target = getTarget(session.targetId ?? undefined);
   const game = sessionGame(session);
+  const names = session.scored ? matchSetup(session.players)?.names : null;
   const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   return session.hits
     .map((hit, i) => {
       const where = session.scored
         ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call), game, target))
         : `${Math.round(hit.x * 100)}% across, ${Math.round(hit.y * 100)}% down`;
-      return `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td><td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>`;
+      const who = names ? `<td>${names[hit.player === 1 ? 1 : 0]}</td>` : '';
+      return `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td>${who}<td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>`;
     })
     .join('');
 }
@@ -159,9 +219,12 @@ function hitRowsHtml(session) {
 /**
  * Everything about one finished session: tiles, hit map, details, hit list.
  * @param {import('../sessions/metrics.js').SessionRecord} session
+ * @param {{ bests?: object[] }} [options] bests: the records this session set, when it has just finished
  */
-export function sessionSummaryHtml(session) {
+export function sessionSummaryHtml(session, { bests = [] } = {}) {
   const summary = summarizeSession(session);
+  // The game, for the lines that only make sense for one player's hits.
+  const solo = summary.players ? null : summary.game?.id;
   const target = getTarget(session.targetId ?? undefined);
   const lengths = flashLengths(session.hits);
   const group =
@@ -176,7 +239,9 @@ export function sessionSummaryHtml(session) {
         ? `<p class="banner banner--sample" role="note"><span><strong>Simulated session.</strong> These hits were drawn by the app's test pattern, not seen by a camera.</span></p>`
         : ''
     }
+    ${bestsHtml(bests)}
     ${sessionStatsHtml(summary)}
+    ${summary.players ? matchHtml(summary) : ''}
     ${sessionMapHtml(session)}
     <section class="card">
       <div class="card__head"><h2 class="card__title">Details</h2></div>
@@ -190,13 +255,13 @@ export function sessionSummaryHtml(session) {
             : ''
         }
         ${
-          summary.game?.id === 'zones'
+          solo === 'zones'
             ? `<div class="metric metric--wide"><dt>Where the hits landed</dt><dd>${zoneCountsText(summary, target)}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
             : ''
         }
         ${
-          summary.game?.id === 'call'
+          solo === 'call'
             ? `<div class="metric"><dt>Calls hit</dt><dd>${summary.onGoal} <small>in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}</small></dd></div>
                <div class="metric"><dt>Time per call</dt><dd>${summary.avgCallMs === null ? 'needs two calls hit' : `${(summary.avgCallMs / 1000).toFixed(1)} s <small>on average</small>`}</dd></div>
                <div class="metric metric--wide"><dt>The other hits</dt><dd>${callMissesText(summary, target)}</dd></div>
@@ -204,20 +269,20 @@ export function sessionSummaryHtml(session) {
             : ''
         }
         ${
-          summary.game?.id === 'ring'
+          solo === 'ring'
             ? `<div class="metric"><dt>${summary.goalName}</dt><dd>${summary.onGoal} of ${summary.hits}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}${summary.accuracyPct !== null ? ` <small>${summary.accuracyPct}%</small>` : ''}</dd></div>`
             : ''
         }
         ${
-          summary.game?.id === 'countdown'
+          solo === 'countdown'
             ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Finished: ${COUNTDOWN_START} down to 0 in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.left} left of ${COUNTDOWN_START} <small>not finished</small>`}</dd></div>
                <div class="metric"><dt>Busts</dt><dd>${summary.zoneCounts.bust ?? 0}</dd></div>
                <div class="metric"><dt>Missed the board</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>`
             : ''
         }
         ${
-          summary.game?.id === 'clear'
+          solo === 'clear'
             ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Stall cleared: all ${summary.onGoal} down in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.onGoal} down, ${summary.left} still standing <small>not finished</small>`}</dd></div>
                <div class="metric"><dt>On something already down</dt><dd>${summary.zoneCounts.again ?? 0}</dd></div>
                <div class="metric"><dt>Missed</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>
@@ -244,7 +309,7 @@ export function sessionSummaryHtml(session) {
         ? `<section class="card">
             <div class="card__head"><h2 class="card__title">Hits</h2></div>
             <table class="hit-table">
-              <thead><tr><th scope="col">#</th><th scope="col">Time</th><th scope="col">${session.scored ? 'Score' : 'Place in the picture'}</th><th scope="col">Signal</th></tr></thead>
+              <thead><tr><th scope="col">#</th><th scope="col">Time</th>${summary.players ? '<th scope="col">Who</th>' : ''}<th scope="col">${session.scored ? 'Score' : 'Place in the picture'}</th><th scope="col">Signal</th></tr></thead>
               <tbody>${hitRowsHtml(session)}</tbody>
             </table>
           </section>`

@@ -1710,3 +1710,104 @@ details.card[open] > summary {
   stroke-width: 1;
   stroke-dasharray: 3 2.2;
 }
+
+.stat__label {
+  text-align: center;
+}
+
+/* The record for the game as set, under the game picker. */
+.best-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-s);
+  color: var(--text-2);
+}
+
+.best-line .icon {
+  flex: none;
+  color: var(--hit);
+}
+
+.best-line strong {
+  color: var(--text);
+}
+
+/* Two players: the scoreboard while a session runs. Whose turn it is has an outline and a marker, not just a colour. */
+.match {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.match__players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.match__player {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--card);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.match__player.is-now {
+  border: 2px solid var(--accent);
+  color: var(--text);
+}
+
+.match__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.match__name .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.match__value {
+  color: var(--text);
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.match__turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 600;
+}
+
+.match__turn .btn {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+}
+
+.match-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.25rem;
+}
+
+.match-result .icon {
+  color: var(--hit);
+}

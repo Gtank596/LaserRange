@@ -47,10 +47,12 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
 | Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest: 11 on the X, then 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Octagon (three eight-sided boxes, one inside the next: 5, 3, 1; first called Practical, with letters on its zones). Then Carnival (a stall with ducks, bottles, cans and a star: 6, 8, 4 and 10). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Octagon drawn and unit-tested only; Darts and Carnival also run as sessions). **Silhouette, Darts, Octagon and Carnival have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **On the iPhone Gabriel reported hearing every call (Nov 29); no session export from that run** |
-| Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of all four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. **Not tried on paper or on the phone: the marked sheets have not been printed** |
+| Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. On paper: one session on the iPhone with two sheets in the picture, where the chosen sheet (Darts) was picked out and 56 hits were counted (see "Two sheets on the wall, on paper"). **More than two sheets has not been tried on paper** |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | Two games that have an end, each on one target: 301 on Darts (count down from 301 to exactly 0, with busts) and Clear the stall on Carnival (knock each of the 16 things down once). Each hit and what is left is said out loud, and the session ends by itself when the game is finished | Built; each played through to its end as a simulated session in a desktop browser, with flashes aimed by a temporary test hook that is not in the app. **Not run on the phone or with a real light** |
 | Ring hunt and Called shot on Silhouette, where the X is ring 11 | Built; each run as a simulated session in a desktop browser. **Not run on the phone** |
+| Two players in one session: each plays their own game on the same sheet, in turns of 3, 5 or 10 hits or the whole go; the app keeps both scores, says whose turn it is, and names the winner | Built; a Bullseye match played out and a 301 match begun, as simulated sessions in a desktop browser. **Not run on the phone** |
+| Personal bests: the best done in each game on each target, shown under the game and announced when a session beats it | Built; checked in a desktop browser against saved sessions. **No real session has set one through the app yet** |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
@@ -493,6 +495,35 @@ Still unknown: how long the flash lasts when the cartridge is used in a firearm 
 finger press), and whether such a flash is caught as reliably; the miss rate over more than eight flashes;
 flashes under 2 ms.
 
+### Two sheets on the wall, on paper
+
+Session started Nov 29, 2026, 04:12 UTC, build `9d49d80`, iPhone, rear camera. Target Darts, game Called shot
+with spoken calls, Sensitivity Normal, Dot size limit Normal, Target: Find it automatically. Print scale 95.2%
+from the stored bar measurement. Gabriel's report with the export: "The two targets next to each other works
+amazingly!" He also said he "did horribly", which is about his aim, not the app.
+
+This is the first run with marked sheets on paper, and the first real session through the closer view.
+
+- **The sheet was picked out.** The export records 2 sheets in the picture and the target found by the app.
+  Which sheet the other one was is not in the export and was not said.
+- **The closer view was used.** The session analysed a part of the picture 42% of its width and 30% of its
+  height (the Darts sheet with a margin), which only happens when the sheet is under 36% of the picture's
+  width. So the phone was further back than in any earlier session.
+- **56 hits in 1 minute 43, and nothing seen and not counted:** every count under "seen but not counted" is 0.
+- **13 calls hit**, 39 hits on the board but not on the number called, 4 off the board. On average 5.3 s from
+  one call being hit to the next.
+- **Each flash stayed lit 140 to 400 ms** as the camera saw it. How the cartridge was set off was not said this
+  time; in every earlier run it was by finger.
+- **The last 10.7 seconds are 25 hits about 0.4 s apart, tracing a loop round the bull** at 40 to 60 mm from
+  it, while the bull was being called. From the export alone it cannot be told whether that was 25 quick
+  presses moved round the board, or a light held on and swept, which the app would then be cutting into
+  separate hits. **Open: Gabriel to say which.** If it was a held light, a moving lit dot is counted as many
+  hits, about one every 0.4 s.
+
+What this run does not show: that each hit was placed where it landed when seen through the closer view
+(Gabriel checked that by eye in an earlier run on the ring sheet at closer range, and did not say this time);
+more than two sheets; the sheet marked in all four corners, unless that was the other sheet.
+
 ## The dashboard, Dev settings and the gift card
 
 The dashboard carries only what a session needs: Start session, History, Print the target, and Welcome and
@@ -637,9 +668,10 @@ arrangement. The target is still chosen in the app; the app finds that sheet amo
 - A saved session records how many sheets were in the picture and the part of the picture analysed, when those
   apply.
 - The check bar on each sheet moved 12 mm to the right, clear of the bottom-left corner.
-- **Not verified:** the marked sheets have not been printed. Unknown: whether the marks read reliably on paper
-  and in room light; how far back the phone can stand before hits are placed badly; whether a session through
-  the closer view behaves like the ones measured so far. Checked without paper: four sheets side by side
+- **On paper:** one session with two sheets in the picture, where the chosen one was picked out and the
+  closer view was used (see "Two sheets on the wall, on paper"). Still unknown: more than two sheets; how far
+  back the phone can stand before hits are placed badly; whether hits seen through the closer view are placed
+  as well as the ones checked by eye at closer range. Checked without paper: four sheets side by side
   on the test pattern in a desktop browser (each target picked out, flashes on the other sheets ignored;
   Carnival, with its four marks, was picked out this way too), and synthetic pictures of two and three
   sheets, one at an angle, in the unit tests. All eight sheets together have not been tried, even simulated:
@@ -712,6 +744,52 @@ top of the session screen and remembered on the device.
 - **Run once on the phone** (see "The first counted cartridge run"): 8 of 8 flashes counted, each on the ring
   Gabriel saw it land on. Ring hunt asks more of hit placement than Bullseye does, since one ring is 8 mm
   wide; that one run is all the evidence so far that placement is good enough for it.
+
+## Two players
+
+Two people can play one session, taking turns at the same sheet. It is set on the session screen under
+Players: their names (the first goes first), how long a turn is, and how many hits each has.
+
+- **Each plays their own game.** Their own score; in 301 their own 301 to count down; in Clear the stall
+  their own stall; in Called shot their own calls.
+- **A turn** is 3, 5 or 10 hits, or "the whole go": everything a player has to do, in one turn. Gabriel asked
+  for turns of several shots, not a change after every shot.
+- **Who wins.** In a game without an end each player has 10, 15, 20 or 30 hits, and the higher score wins. In
+  301 and Clear the stall, whoever finishes in fewer hits wins: once one has finished, the other plays on
+  until they finish too or have had as many hits, so going first is no advantage. Equal is a draw. The session
+  ends by itself when the match is decided. Ended early, it has no winner.
+- **On the session screen:** both players' scores side by side, the one whose turn it is outlined and marked;
+  the hits left in the turn; and the target showing that player's hits only (and in Clear the stall, their
+  stall). The turn is said out loud ("Dad's turn. 244 left."), and so is the winner. This can be switched off.
+- **Pass.** A turn counts the hits the app sees. A shot that misses the sheet altogether is not seen and cannot
+  be counted, so there is a Pass button that hands the turn over. Hits not taken are still that player's.
+- **Saved** as `players: { names, turn, hitsEach }` on the session and `player: 0 | 1` on each hit. The result
+  shows the winner and each player's numbers, and the hit list says whose each hit was. History's accuracy
+  chart treats a Bullseye match as one session of all its hits.
+- Two players need a target: with "No target: count only" hits are only counted.
+- The rules are in `src/games/match.js`.
+- **Not verified:** not run on the phone. Checked as simulated sessions in a desktop browser (a Bullseye match
+  to its end, a turn passed by hand, a 301 match begun) and in unit tests.
+
+## Personal bests
+
+The best that has been done in each game on each target, on this device. It is shown under the game on the
+session screen ("Best so far: finished in 14 hits"), and a session that beats it says so at the top of its
+result, with what it beat.
+
+- **301 and Clear the stall:** finishing in the fewest hits. An unfinished game sets no record.
+- **Called shot:** the shortest average time from one call being hit to the next, with at least 5 calls hit.
+- **Bullseye, Ring hunt and Free aim:** the highest share of the points on offer, with at least 5 hits. A
+  share and not a total, so a long session does not beat a good one. Ring hunt has one record whichever ring
+  was picked.
+- Equal does not beat: the first to do it keeps the record.
+- In a match each player's part counts by itself, and the record remembers whose it was.
+- Simulated sessions set no records.
+- Nothing is stored for this: the records are worked out from the saved sessions each time
+  (`src/sessions/records.js`), so deleting a session takes its record with it.
+- **Not verified:** no real session has been finished since this was added, so no record has been set or
+  beaten through the app itself. Checked against copies of saved sessions in a desktop browser, and in unit
+  tests.
 
 ## How detection works
 
@@ -825,8 +903,13 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
-- **Several sheets on the wall.** Corner marks and picking the chosen sheet have only been run on the test
-  pattern (see "Several sheets on the wall").
+- **Several sheets on the wall.** One session on paper with two sheets (see "Two sheets on the wall, on
+  paper"). More than two, and hit placement through the closer view, are not checked.
+- **A light held on and moved.** One run ends with 25 hits tracing a loop. Whether those were separate presses
+  is not known; if not, a moving lit dot is being counted as many hits.
+- **Two players.** A turn counts the hits the app sees. A shot that misses the sheet is not seen, so the count
+  can fall behind the shots taken; the Pass button is the remedy. Not tried on the phone.
+- **Personal bests** rest on what the camera saw: "finished in 14 hits" is 14 hits counted.
 - **Speech on the iPhone.** Heard once, by Gabriel's report. Not known: Safari against the home-screen app, or
   after the phone has sat untouched for a long time.
 - **The tall targets on paper.** Deer has been run once; Rescue and Five dots only on the test pattern (see
@@ -851,10 +934,10 @@ src/
   app/                  router, shared state, build label, wake lock, speech for Called shot, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
-  games/                games: what a hit is worth under each game's rules, and the remembered choice
+  games/                games: what a hit is worth under each game's rules, and the remembered choice; two players taking turns (match.js)
   targets/              targets scored by zones: their shapes, what each zone is worth, how they are drawn
   calibration/          perspective mapping, finding every printed frame in a picture and reading its corner marks, target definitions and printable sheet, which sheet is which, the part of the picture analysed, print scale, ring scoring, saved calibration
-  sessions/             session records and totals, the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
+  sessions/             session records and totals, personal bests (records.js), the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
   guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines
   pwa/                  service worker template, the build step that fills it in, registration
   simulation/           test-pattern video source, synthetic frames for tests, illustrative exposure model

@@ -4,6 +4,7 @@
 import { loadCalibration } from '../calibration/store.js';
 import { loadTargetId } from '../calibration/targets.js';
 import { loadGame } from '../games/games.js';
+import { loadPlayers } from '../games/match.js';
 
 export const appState = {
   /**
@@ -26,8 +27,9 @@ export const appState = {
    * 'saved' uses the corners placed by hand, 'none' counts hits without a target.
    * game: which game the next session plays, and how it is set.
    * targetId: which printed target the session looks for.
-   * These two are also remembered on the device (games/games.js, calibration/targets.js).
-   * @type {{ source: 'environment' | 'synthetic', redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string }}
+   * players: one player or two, and how two take turns (games/match.js).
+   * These three are also remembered on the device (games/games.js, calibration/targets.js, games/match.js).
+   * @type {{ source: 'environment' | 'synthetic', redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string, players: ReturnType<typeof loadPlayers> }}
    */
-  sessionOptions: { source: 'environment', redDelta: 60, dotLimit: 'normal', targetMode: 'auto', game: loadGame(), targetId: loadTargetId() },
+  sessionOptions: { source: 'environment', redDelta: 60, dotLimit: 'normal', targetMode: 'auto', game: loadGame(), targetId: loadTargetId(), players: loadPlayers() },
 };

@@ -1,3 +1,4 @@
+import { playerHeadline } from '../../games/match.js';
 import { summarizeSession } from '../../sessions/metrics.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { buildTrends, MIN_TREND_POINTS } from '../../sessions/trends.js';
@@ -19,7 +20,12 @@ const storageProblemHtml = (error) => `
 function listLine(session) {
   const summary = summarizeSession(session);
   const hits = `${summary.hits} hit${summary.hits === 1 ? '' : 's'}`;
-  const score = summary.scored ? ` · ${summary.score} of ${summary.maxScore} points` : '';
+  // Two players: how each of them did, in place of one score.
+  const score = summary.players
+    ? ` · ${summary.players.map((part) => `${part.name} ${playerHeadline(part, summary.game).value}`).join(', ')}`
+    : summary.scored
+      ? ` · ${summary.score} of ${summary.maxScore} points`
+      : '';
   return `${hits}${score} · ${formatClock(session.durationMs)}`;
 }
 

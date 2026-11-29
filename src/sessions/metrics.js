@@ -1,4 +1,5 @@
 import { averageCallMs, cleanGame, goalMarkLabel, scoreGame } from '../games/games.js';
+import { matchSetup, matchStanding } from '../games/match.js';
 import { safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 
@@ -22,6 +23,7 @@ import { getTarget } from '../calibration/targets.js';
  * @property {string} [zone]     on a target made of zones: the zone it landed in, or 'off'
  * @property {string} [call]     where the game had got to when the hit landed: in Called shot the id of the spot being
  *                               called, in 301 the points left, in Clear the stall which things were down (games/games.js)
+ * @property {number} [player]   in a session with two players: whose hit it was, 0 or 1
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)
@@ -76,17 +78,33 @@ export function groupSizeMm(hits, target, printScale = 1) {
  * "Accuracy" is points scored out of points possible for the hits that were
  * detected; it cannot account for anything the camera did not see.
  * In a game the score and accuracy follow the game's rules (see games/games.js).
- * @param {Pick<SessionRecord, 'hits' | 'scored' | 'targetId' | 'printScale' | 'game'>} session
+ * With two players (see games/match.js) each has totals of their own under
+ * `players`, and `match` says how it was set, whether it was played out and who won.
+ * @param {Pick<SessionRecord, 'hits' | 'scored' | 'targetId' | 'printScale' | 'game'> & { players?: unknown }} session
  */
-export function summarizeSession({ hits, scored, targetId, printScale, game }) {
+export function summarizeSession({ hits, scored, targetId, printScale, game, players }) {
   if (!scored) {
-    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, avgCallMs: null, left: null, finished: null, goalName: null, game: null };
+    return {
+      hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null,
+      avgCallMs: null, left: null, finished: null, goalName: null, players: null, match: null, game: null,
+    };
   }
   const target = getTarget(targetId ?? undefined);
-  const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY, call: hit.call }));
+  const place = (hit) => ({ x: hit.targetX, y: hit.targetY, call: hit.call });
+  const points = hits.map(place);
   // A session saved before games existed has no game: that is Bullseye.
   const rules = cleanGame(game, target);
   const totals = scoreGame(points, target, rules);
+  // Two players: each one's hits, scored by themselves.
+  const setup = matchSetup(players);
+  const parts = setup
+    ? setup.names.map((name, index) => {
+        const own = hits.filter((hit) => (hit.player === 1 ? 1 : 0) === index);
+        const mine = scoreGame(own.map(place), target, rules);
+        return { name, hits: own.length, score: mine.score, maxScore: mine.maxScore, accuracyPct: mine.accuracyPct, onGoal: mine.onGoal, left: mine.left, finished: mine.finished, avgCallMs: averageCallMs(own, target, rules) };
+      })
+    : null;
+  const standing = setup ? matchStanding(setup, rules, parts) : null;
   return {
     hits: hits.length,
     scored: true,
@@ -101,13 +119,17 @@ export function summarizeSession({ hits, scored, targetId, printScale, game }) {
     /** Hits on the chosen ring, in a game that has one; null otherwise. */
     onGoal: totals.onGoal,
     /** Called shot: average time from one call being hit to the next, ms; null otherwise or with too few. */
-    avgCallMs: averageCallMs(hits, target, rules),
+    avgCallMs: setup ? null : averageCallMs(hits, target, rules),
     /** What a hit on the goal is called, where the game has one: "On ring 5", "On the X", "Called and hit". */
     goalName: goalMarkLabel(rules, target),
     /** 301: points still to go. Clear the stall: things still standing. Null in other games. */
-    left: totals.left,
-    /** Whether a game with an end (301, Clear the stall) was finished; null in other games. */
-    finished: totals.finished,
+    left: setup ? null : totals.left,
+    /** Whether a game with an end (301, Clear the stall) was finished; null in other games. With two players: whether the match was played out. */
+    finished: setup ? standing.done : totals.finished,
+    /** With two players: each one's totals, in the order they went. Null with one. */
+    players: parts,
+    /** With two players: how the match was set, whether it was played out (`done`) and who won (0, 1, 'draw', or null if not done). */
+    match: setup ? { ...setup, ...standing } : null,
     /** The game the totals were worked out for. */
     game: rules,
   };

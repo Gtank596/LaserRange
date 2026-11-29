@@ -1,5 +1,6 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
 import { availableGames, callables, CALL_POINTS, cleanGame, COUNTDOWN_START, GAMES, isStateful, neighbourRings, RING_HUNT_POINTS, ringRange, ringShort, ringWords } from '../games/games.js';
+import { describePerformance } from '../sessions/records.js';
 import { shapeBounds, shapePath } from '../targets/shapes.js';
 import { signedPoints, zoneAt } from '../targets/zones.js';
 import { icons } from './icons.js';
@@ -173,9 +174,10 @@ function html(game, target, enabled) {
  * @param {{ ringCount: number }} [options.target]
  * @param {boolean} [options.enabled] false when the session will not use a target
  * @param {(game: { id: string, ring?: number }) => void} options.onChange called with every new choice
- * @returns {{ set(game: unknown, enabled?: boolean, target?: object): void }}
+ * @param {(target: object, game: { id: string }) => object | null} [options.best] the record for a game on a target, if any
+ * @returns {{ set(game: unknown, enabled?: boolean, target?: object): void, refresh(): void }}
  */
-export function mountGamePicker(container, { game, target: firstTarget = TEN_RING_TARGET, enabled = true, onChange }) {
+export function mountGamePicker(container, { game, target: firstTarget = TEN_RING_TARGET, enabled = true, onChange, best = null }) {
   let target = firstTarget;
   let current = cleanGame(game, target);
   let active = enabled;
@@ -184,8 +186,16 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
   /** Whether a game that speaks does, kept the same way. */
   let lastVoice = isStateful(current) ? current.voice : true;
 
+  /** The record for the game as set, when there is one (sessions/records.js). */
+  const bestHtml = () => {
+    const record = active && best ? best(target, current) : null;
+    if (!record) return '';
+    const when = new Date(record.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return `<p class="best-line">${icons.trophy}<span>Best so far: <strong>${describePerformance(record)}</strong> <small>${record.by ? `${record.by}, ` : ''}${when}</small></span></p>`;
+  };
+
   const render = () => {
-    container.innerHTML = html(current, target, active);
+    container.innerHTML = html(current, target, active) + bestHtml();
   };
 
   const choose = (next) => {
@@ -244,6 +254,8 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
 
   render();
   return {
+    /** Draws the picker again as it is: for when the best so far may have changed. */
+    refresh: () => render(),
     set(next, nextEnabled = active, nextTarget = target) {
       target = nextTarget;
       current = cleanGame(next, target);
