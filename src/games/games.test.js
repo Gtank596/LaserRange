@@ -2,7 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
 import { summarizeSession } from '../sessions/metrics.js';
 import { getTarget } from '../calibration/targets.js';
-import { availableGames, averageCallMs, callables, cleanGame, defaultRing, describeJudged, gameLabel, gameRules, judgeHit, loadGame, neighbourRings, pickCall, saveGame, scoreGame } from './games.js';
+import {
+  availableGames,
+  averageCallMs,
+  callables,
+  callAfter,
+  callBanner,
+  cleanGame,
+  countdownLeft,
+  defaultRing,
+  describeJudged,
+  downShapes,
+  firstCall,
+  gameLabel,
+  gameRules,
+  goalMarkLabel,
+  goalShape,
+  isOver,
+  judgeHit,
+  leftToDo,
+  loadGame,
+  neighbourRings,
+  pickCall,
+  ringRange,
+  ringShort,
+  ringWords,
+  saveGame,
+  scoreGame,
+  spokenLine,
+} from './games.js';
 
 const T = TEN_RING_TARGET;
 /** A point in the middle of a ring's band, straight to the right of the centre. */
@@ -71,11 +99,11 @@ describe('scoreGame', () => {
   const places = [onRing(5), onRing(5), onRing(6), onRing(10), OFF];
 
   it('adds up Ring hunt points and counts the hits on the chosen ring', () => {
-    expect(scoreGame(places, T, HUNT_5)).toEqual({ hits: 5, score: 28, maxScore: 50, accuracyPct: 56, onGoal: 2, onTarget: 4, zoneCounts: { on: 2, near: 1, far: 1, off: 1 } });
+    expect(scoreGame(places, T, HUNT_5)).toEqual({ hits: 5, score: 28, maxScore: 50, accuracyPct: 56, onGoal: 2, onTarget: 4, zoneCounts: { on: 2, near: 1, far: 1, off: 1 }, left: null, finished: null });
   });
 
   it('scores the same hits as Bullseye when that is the game', () => {
-    expect(scoreGame(places, T, { id: 'bullseye' })).toEqual({ hits: 5, score: 26, maxScore: 50, accuracyPct: 52, onGoal: null, onTarget: 4, zoneCounts: { ring: 4, off: 1 } });
+    expect(scoreGame(places, T, { id: 'bullseye' })).toEqual({ hits: 5, score: 26, maxScore: 50, accuracyPct: 52, onGoal: null, onTarget: 4, zoneCounts: { ring: 4, off: 1 }, left: null, finished: null });
   });
 
   it('has no accuracy with no hits', () => {
@@ -241,5 +269,250 @@ describe('Called shot', () => {
     expect(describeJudged(judgeHit(OFF, T, CALL, 'ring-7'), CALL, T)).toBe('missed · 0 points');
     expect(describeJudged(judgeHit(at(rescue, 20, -58), rescue, CALL, 'spot-1'), CALL, rescue)).toBe('The friend · −10 points');
     expect(describeJudged(judgeHit(at(dots, 0, 0), dots, CALL, 'dot-3'), CALL, dots)).toBe('Middle, as called · 10 points');
+  });
+});
+
+// Saved hits are in target units: millimetres over the target's unitMm.
+const mm = (target, x, y) => ({ x: x / target.unitMm, y: y / target.unitMm });
+
+/** Plays hits in order as a session does: each is judged against where the game had got to, which then moves on. */
+function play(target, game, places) {
+  let call = firstCall(target, game, () => 0);
+  const hits = [];
+  for (const place of places) {
+    const judged = judgeHit(place, target, game, call);
+    const next = callAfter(target, game, call, judged, () => 0);
+    hits.push({ ...place, call, judged, said: spokenLine(target, game, judged, next) });
+    call = next;
+  }
+  return { hits, call };
+}
+
+describe('Ring hunt and Called shot on the silhouette', () => {
+  const figure = getTarget('silhouette');
+  const at = (x, y) => mm(figure, x, y);
+  const HUNT_9 = { id: 'ring', ring: 9 };
+
+  it('offers them beside Free aim', () => {
+    expect(availableGames(figure)).toEqual(['zones', 'ring', 'call']);
+  });
+
+  it('names a ring by what it scores, with the X as ring 11', () => {
+    expect(ringRange(figure)).toEqual({ min: 7, max: 11 });
+    expect(ringRange(T)).toEqual({ min: 1, max: 10 });
+    expect(defaultRing(figure)).toBe(9);
+    expect(defaultRing(T)).toBe(5);
+    expect(ringWords(11, figure)).toBe('the X');
+    expect(ringWords(9, figure)).toBe('ring 9');
+    expect(ringShort(11, figure)).toBe('X');
+    expect(ringWords(5, T)).toBe('ring 5');
+    expect(neighbourRings(11, figure)).toEqual([10]);
+    expect(neighbourRings(7, figure)).toEqual([8]);
+    expect(cleanGame({ id: 'ring', ring: 3 }, figure)).toEqual({ id: 'ring', ring: 7 });
+    expect(cleanGame({ id: 'ring', ring: 40 }, figure)).toEqual({ id: 'ring', ring: 11 });
+    expect(cleanGame({ id: 'ring' }, figure)).toEqual({ id: 'ring', ring: 9 });
+  });
+
+  it('scores Ring hunt as on the ring target: 10 on the ring, 5 next to it, 3 elsewhere on the figure, 0 off it', () => {
+    expect(judgeHit(at(20, 16), figure, HUNT_9)).toMatchObject({ ring: 9, zone: 'on', points: 10 });
+    expect(judgeHit(at(10.5, 16), figure, HUNT_9)).toMatchObject({ ring: 10, zone: 'near', points: 5 });
+    expect(judgeHit(at(32, 16), figure, HUNT_9)).toMatchObject({ ring: 8, zone: 'near', points: 5 });
+    expect(judgeHit(at(0, 16), figure, HUNT_9)).toMatchObject({ ring: 11, zone: 'far', points: 3 });
+    expect(judgeHit(at(0, -80), figure, HUNT_9)).toMatchObject({ ring: 0, zone: 'far', points: 3 }); // the head
+    expect(judgeHit(at(80, -100), figure, HUNT_9)).toMatchObject({ ring: 0, zone: 'off', points: 0 });
+    // Set to the X, the ring round it is next to it.
+    expect(judgeHit(at(0, 16), figure, { id: 'ring', ring: 11 })).toMatchObject({ zone: 'on', points: 10 });
+    expect(judgeHit(at(10.5, 16), figure, { id: 'ring', ring: 11 })).toMatchObject({ zone: 'near', points: 5 });
+  });
+
+  it('adds a Ring hunt session up', () => {
+    const totals = scoreGame([at(20, 16), at(-20, 16), at(10.5, 16), at(0, -80), at(80, -100)], figure, HUNT_9);
+    expect(totals).toMatchObject({ hits: 5, score: 28, maxScore: 50, accuracyPct: 56, onGoal: 2, onTarget: 4 });
+  });
+
+  it('says in words what each hit was, and what the game is', () => {
+    const words = (x, y) => describeJudged(judgeHit(at(x, y), figure, HUNT_9), HUNT_9, figure);
+    expect(words(20, 16)).toBe('on your ring · 10 points');
+    expect(words(10.5, 16)).toBe('ring 10, next to yours · 5 points');
+    expect(words(0, 16)).toBe('the X · 3 points');
+    expect(words(0, -80)).toBe('rest of the figure · 3 points');
+    expect(words(80, -100)).toBe('off the target · 0 points');
+    expect(gameLabel(HUNT_9, figure)).toBe('Silhouette · Ring hunt 9');
+    expect(gameLabel({ id: 'ring', ring: 11 }, figure)).toBe('Silhouette · Ring hunt X');
+    expect(gameRules(HUNT_9, figure)).toBe('10 points on ring 9, 5 on rings 8 and 10, 3 anywhere else on the target.');
+    expect(gameRules({ id: 'ring', ring: 10 }, figure)).toBe('10 points on ring 10, 5 on ring 9 and the X, 3 anywhere else on the target.');
+    expect(gameRules(HUNT_5, T)).toBe('10 points on ring 5, 5 on rings 4 and 6, 3 anywhere else on the target.');
+    expect(goalMarkLabel(HUNT_9, figure)).toBe('On ring 9');
+    expect(goalMarkLabel({ id: 'ring', ring: 11 }, figure)).toBe('On the X');
+    expect(goalMarkLabel(HUNT_5, T)).toBe('On ring 5');
+  });
+
+  it('picks the ring out as the ring itself, not what is inside it', () => {
+    expect(goalShape(figure, HUNT_9)).toMatchObject({ type: 'band' });
+    expect(goalShape(figure, { id: 'ring', ring: 11 })).toMatchObject({ type: 'ellipse' });
+    expect(goalShape(figure, { id: 'zones' })).toBeNull();
+    expect(goalShape(T, HUNT_5)).toBeNull(); // the ring target picks its ring out by number
+  });
+
+  it('calls the X or a ring in Called shot, and only the ring itself counts', () => {
+    const CALL = { id: 'call' };
+    expect(callables(figure).map((call) => call.name)).toEqual(['The X', 'Ring 10', 'Ring 9', 'Ring 8', 'Ring 7']);
+    expect(judgeHit(at(20, 16), figure, CALL, 'ring-9')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(at(0, 16 + 25), figure, CALL, 'ring-9')).toMatchObject({ zone: 'called' }); // the same ring, below the middle
+    expect(judgeHit(at(10.5, 16), figure, CALL, 'ring-9')).toMatchObject({ zone: 'wrong', points: 0 }); // inside it
+    expect(judgeHit(at(0, 16), figure, CALL, 'ring-11')).toMatchObject({ zone: 'called', zoneName: 'The X' });
+    expect(judgeHit(at(0, 16), figure, CALL, 'ring-10')).toMatchObject({ zone: 'wrong' });
+  });
+
+  it('scores the X 11 in Free aim', () => {
+    expect(judgeHit(at(0, 16), figure, null)).toMatchObject({ zone: 'x', points: 11, max: 11 });
+    expect(judgeHit(at(10.5, 16), figure, null)).toMatchObject({ zone: 'ten', points: 10 });
+  });
+});
+
+describe('301 on the dartboard', () => {
+  const darts = getTarget('darts');
+  const GAME = { id: 'countdown' };
+  const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  /** A hit on a number, `r` mm out: 25 a single, 41 the treble, 66 the double. */
+  const on = (n, r) => {
+    const angle = (ORDER.indexOf(n) * 18 * Math.PI) / 180;
+    return mm(darts, r * Math.sin(angle), -r * Math.cos(angle));
+  };
+  const MISS = mm(darts, 80, -100);
+
+  it('is a game of the dartboard only', () => {
+    expect(availableGames(darts)).toEqual(['zones', 'call', 'countdown']);
+    expect(availableGames(getTarget('carnival'))).not.toContain('countdown');
+    expect(cleanGame(GAME, T)).toEqual({ id: 'bullseye' });
+    expect(cleanGame(GAME, darts)).toEqual({ id: 'countdown', voice: true });
+    expect(gameLabel(GAME, darts)).toBe('Darts · 301');
+  });
+
+  it('starts at 301 and takes each hit off', () => {
+    expect(firstCall(darts, GAME)).toBe('301');
+    const { hits, call } = play(darts, GAME, [on(20, 41), on(19, 41), MISS, on(5, 25)]);
+    expect(hits.map((hit) => hit.call)).toEqual(['301', '241', '184', '184']);
+    expect(hits.map((hit) => hit.judged.zone)).toEqual(['counted', 'counted', 'off', 'counted']);
+    expect(call).toBe('179');
+    expect(leftToDo(darts, GAME, call)).toBe(179);
+    expect(callBanner(darts, GAME, call)).toEqual({ label: 'Left', text: '179' });
+    expect(isOver(darts, GAME, call)).toBe(false);
+  });
+
+  it('calls a hit worth more than is left a bust, and takes nothing off', () => {
+    const bust = judgeHit(on(20, 41), darts, GAME, '31');
+    expect(bust).toMatchObject({ zone: 'bust', zoneName: 'Treble 20', points: 0 });
+    expect(callAfter(darts, GAME, '31', bust)).toBe('31');
+    expect(describeJudged(bust, GAME, darts)).toBe('Treble 20, a bust: more than was left · 0 points');
+    expect(spokenLine(darts, GAME, bust, '31')).toBe('Bust. 31 left');
+  });
+
+  it('finishes on exactly 0', () => {
+    // Five trebles and a single: 60 + 57 + 54 + 51 + 60 = 282, then 19.
+    const { hits, call } = play(darts, GAME, [on(20, 41), on(19, 41), on(18, 41), on(17, 41), on(20, 41), on(20, 66), on(19, 25)]);
+    expect(hits.map((hit) => hit.judged.zone)).toEqual(['counted', 'counted', 'counted', 'counted', 'counted', 'bust', 'out']);
+    expect(call).toBe('0');
+    expect(isOver(darts, GAME, call)).toBe(true);
+    expect(describeJudged(hits[6].judged, GAME, darts)).toBe('Single 19 · 19 points, and out');
+    expect(hits.map((hit) => hit.said)).toEqual(['Treble 20. 241 left', 'Treble 19. 184 left', 'Treble 18. 130 left', 'Treble 17. 79 left', 'Treble 20. 19 left', 'Bust. 19 left', 'Single 19. Game!']);
+    const totals = scoreGame(hits, darts, GAME);
+    expect(totals).toMatchObject({ hits: 7, score: 301, maxScore: 301, accuracyPct: 100, left: 0, finished: true, onGoal: null });
+    expect(totals.zoneCounts).toEqual({ counted: 5, bust: 1, out: 1 });
+  });
+
+  it('adds up an unfinished game as how far through it got', () => {
+    const { hits } = play(darts, GAME, [on(20, 41), MISS, on(20, 25)]);
+    expect(scoreGame(hits, darts, GAME)).toMatchObject({ score: 80, maxScore: 301, accuracyPct: 27, left: 221, finished: false, onTarget: 2 });
+  });
+
+  it('says a miss, and nothing before the first hit', () => {
+    expect(spokenLine(darts, GAME, null, '301')).toBeNull();
+    expect(spokenLine(darts, GAME, judgeHit(MISS, darts, GAME, '301'), '301')).toBe('Miss');
+  });
+
+  it('takes anything that is not a sensible number of points left as the start', () => {
+    for (const call of [undefined, null, '', 'n20', '-5', '302', '12.5']) expect(countdownLeft(call), String(call)).toBe(301);
+    expect(countdownLeft('0')).toBe(0);
+    expect(countdownLeft('170')).toBe(170);
+  });
+});
+
+describe('Clear the stall on the carnival', () => {
+  const stall = getTarget('carnival');
+  const GAME = { id: 'clear' };
+  const at = (x, y) => mm(stall, x, y);
+  // The middle of each thing, in the order the stall lists them: ducks, the star, bottles, cans.
+  const SPOTS = [
+    [-54, -67], [-2, -67], [50, -67], [0, -22], [-60, 4], [-34, 4], [34, 4], [60, 4],
+    [-22, 88], [0, 88], [22, 88], [-11, 64], [11, 64], [0, 40], [-58, 88], [58, 88],
+  ].map(([x, y]) => at(x, y));
+  const MISS = at(40, 50);
+
+  it('is a game of the carnival only, with sixteen things to knock down', () => {
+    expect(availableGames(stall)).toEqual(['zones', 'call', 'clear']);
+    expect(cleanGame(GAME, getTarget('darts'))).toEqual({ id: 'zones' });
+    expect(stall.things).toHaveLength(16);
+    expect(new Set(stall.things.map((thing) => thing.id)).size).toBe(16);
+    expect(gameLabel(GAME, stall)).toBe('Carnival · Clear the stall');
+    expect(firstCall(stall, GAME)).toBe('0'.repeat(16));
+    expect(goalMarkLabel(GAME, stall)).toBe('Knocked one down');
+  });
+
+  it('gives every thing the points of its kind, and puts every one where a hit can find it', () => {
+    SPOTS.forEach((spot, i) => {
+      const judged = judgeHit(spot, stall, GAME, firstCall(stall, GAME));
+      expect(judged, `thing ${i + 1}`).toMatchObject({ zone: 'down', thing: stall.things[i].id, points: stall.things[i].points });
+    });
+    expect(stall.things.reduce((sum, thing) => sum + thing.points, 0)).toBe(92);
+  });
+
+  it('counts a thing once: a second hit on it scores nothing', () => {
+    const { hits, call } = play(stall, GAME, [SPOTS[0], SPOTS[0], MISS, SPOTS[3]]);
+    expect(hits.map((hit) => hit.judged.zone)).toEqual(['down', 'again', 'off', 'down']);
+    expect(hits.map((hit) => hit.judged.points)).toEqual([6, 0, 0, 10]);
+    expect(call).toBe('1001000000000000');
+    expect(leftToDo(stall, GAME, call)).toBe(14);
+    expect(callBanner(stall, GAME, call)).toEqual({ label: 'Still standing', text: '14' });
+    expect(downShapes(stall, GAME, call)).toEqual([stall.things[0].shape, stall.things[3].shape]);
+    expect(hits.map((hit) => hit.said)).toEqual(['Duck. 15 left', 'That duck is already down', 'Miss', 'Star. 14 left']);
+    expect(describeJudged(hits[0].judged, GAME, stall)).toBe('Duck down · 6 points');
+    expect(describeJudged(hits[1].judged, GAME, stall)).toBe('Duck, already down · 0 points');
+    expect(scoreGame(hits, stall, GAME)).toMatchObject({ hits: 4, score: 16, maxScore: 92, onGoal: 2, left: 14, finished: false, zoneCounts: { down: 2, again: 1, off: 1 } });
+  });
+
+  it('is finished when nothing is left standing', () => {
+    const { hits, call } = play(stall, GAME, [...SPOTS.slice(0, 8), MISS, ...SPOTS.slice(8)]);
+    expect(call).toBe('1'.repeat(16));
+    expect(isOver(stall, GAME, call)).toBe(true);
+    expect(isOver(stall, GAME, hits[16].call)).toBe(false); // not until the last one is down
+    expect(hits[16].said).toBe('Can. All clear!');
+    expect(scoreGame(hits, stall, GAME)).toMatchObject({ hits: 17, score: 92, maxScore: 92, accuracyPct: 100, onGoal: 16, left: 0, finished: true });
+  });
+
+  it('shows nothing as down in another game, and is never over there', () => {
+    expect(downShapes(stall, { id: 'zones' }, '1'.repeat(16))).toEqual([]);
+    expect(isOver(stall, { id: 'zones' }, null)).toBe(false);
+    expect(isOver(stall, { id: 'call' }, 'duck-1')).toBe(false);
+    expect(firstCall(stall, { id: 'zones' })).toBeNull();
+  });
+});
+
+describe('Called shot, played hit by hit', () => {
+  const dots = getTarget('dots');
+  const CALL = { id: 'call', voice: true };
+
+  it('says the first call, then each new one, and nothing for a hit that was not on the call', () => {
+    const first = firstCall(dots, CALL, () => 0);
+    expect(first).toBe('dot-1');
+    expect(spokenLine(dots, CALL, null, first)).toBe('Top left');
+    const wrong = judgeHit(mm(dots, 0, 0), dots, CALL, first); // the middle dot
+    expect(callAfter(dots, CALL, first, wrong, () => 0)).toBe(first);
+    expect(spokenLine(dots, CALL, wrong, first)).toBeNull();
+    const right = judgeHit(mm(dots, -45, -70), dots, CALL, first);
+    const next = callAfter(dots, CALL, first, right, () => 0);
+    expect(next).toBe('dot-2');
+    expect(spokenLine(dots, CALL, right, next)).toBe('Top right');
+    expect(callBanner(dots, CALL, next)).toEqual({ label: 'Hit', text: 'Top right' });
   });
 });

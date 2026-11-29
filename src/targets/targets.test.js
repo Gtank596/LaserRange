@@ -352,10 +352,27 @@ describe('a slice of a ring', () => {
   });
 });
 
+describe('a band: inside one shape and outside another', () => {
+  const ring = { type: 'band', outer: { type: 'ellipse', cx: 0, cy: 16, rx: 26, ry: 33 }, inner: { type: 'ellipse', cx: 0, cy: 16, rx: 14, ry: 18 } };
+
+  it('holds the ring and not the middle', () => {
+    expect(shapeContains(ring, 20, 16)).toBe(true);
+    expect(shapeContains(ring, 0, 16 - 25)).toBe(true);
+    expect(shapeContains(ring, 0, 16)).toBe(false); // the middle
+    expect(shapeContains(ring, 30, 16)).toBe(false); // beyond it
+  });
+
+  it('is as big as its outer shape', () => {
+    expect(shapeBounds(ring)).toEqual({ x0: -26, y0: -17, x1: 26, y1: 49 });
+  });
+});
+
 describe('the silhouette', () => {
   const figure = getTarget('silhouette');
-  it('scores 10 in the middle and one less for each ring out, then 5 on the rest of the figure', () => {
-    expect(zoneAt(figure, 0, 16)).toMatchObject({ id: 'x', points: 10 });
+  it('scores 11 on the X, 10 on the ring round it and one less for each ring out, then 5 on the rest of the figure', () => {
+    expect(zoneAt(figure, 0, 16)).toMatchObject({ id: 'x', points: 11 });
+    expect(figure.maxPoints).toBe(11);
+    expect(printableTargetSvg(figure)).toContain('>X</text>'); // still printed as an X
     expect(zoneAt(figure, 10, 16)).toMatchObject({ id: 'ten', points: 10 });
     expect(zoneAt(figure, 20, 16)).toMatchObject({ id: 'nine', points: 9 });
     expect(zoneAt(figure, 32, 16)).toMatchObject({ id: 'eight', points: 8 });

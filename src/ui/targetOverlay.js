@@ -29,9 +29,11 @@ export function ringBandPath(ring, target = TEN_RING_TARGET) {
  * @param {import('../calibration/scoring.js').TargetGeometry} [options.target]
  * @param {number | null} [options.goalRing] the ring to aim for, when the game has one
  * @param {object | null} [options.callShape] on a zone target, the spot being called now (a shape, see targets/shapes.js)
+ * @param {object | null} [options.goalShape] on a zone target, the ring Ring hunt is set to: picked out steadily, where a call pulses
+ * @param {object[]} [options.downShapes] on a zone target, things already knocked down, drawn as gone
  */
-export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, goalRing = null, callShape = null }) {
-  if (target.kind === 'zones') return zoneOverlaySvg({ hits, label, target, callShape });
+export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, goalRing = null, callShape = null, goalShape = null, downShapes = [] }) {
+  if (target.kind === 'zones') return zoneOverlaySvg({ hits, label, target, callShape, goalShape, downShapes });
   const rings = [];
   for (let i = target.ringCount; i >= 2; i--) {
     const minor = i % 2 === 1 ? ' target__ring--minor' : '';
@@ -60,11 +62,14 @@ function hitMarks(hits, scale) {
 }
 
 /** A target made of zones, drawn in its frame in millimetres, with hit markers. */
-function zoneOverlaySvg({ hits, label, target, callShape }) {
+function zoneOverlaySvg({ hits, label, target, callShape, goalShape, downShapes }) {
+  const goal = goalShape ? `<path class="target__goal" fill-rule="evenodd" d="${shapePath(goalShape)}"/>` : '';
+  // Something knocked down is dimmed and given a dashed outline, so "gone" does not rest on colour.
+  const down = downShapes.map((shape) => `<path class="target__down" d="${shapePath(shape)}"/>`).join('');
   const w = target.widthMm;
   const h = target.heightMm;
   const frame = `<rect class="target__frame" x="${-w / 2 + 2}" y="${-h / 2 + 2}" width="${w - 4}" height="${h - 4}" rx="2"/>`;
-  return `<svg class="target target--tall" viewBox="${-w / 2 - 2} ${-h / 2 - 2} ${w + 4} ${h + 4}" role="img" aria-label="${label}">${frame}${zoneArtSvg(target, SCREEN_PALETTE)}${callShape ? `<path class="target__call" d="${shapePath(callShape)}"/>` : ''}${hitMarks(hits, target.unitMm)}</svg>`;
+  return `<svg class="target target--tall" viewBox="${-w / 2 - 2} ${-h / 2 - 2} ${w + 4} ${h + 4}" role="img" aria-label="${label}">${frame}${zoneArtSvg(target, SCREEN_PALETTE)}${down}${goal}${callShape ? `<path class="target__call" fill-rule="evenodd" d="${shapePath(callShape)}"/>` : ''}${hitMarks(hits, target.unitMm)}</svg>`;
 }
 
 /**

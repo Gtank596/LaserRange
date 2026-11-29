@@ -1,4 +1,4 @@
-import { averageCallMs, cleanGame, scoreGame } from '../games/games.js';
+import { averageCallMs, cleanGame, goalMarkLabel, scoreGame } from '../games/games.js';
 import { safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 
@@ -20,7 +20,8 @@ import { getTarget } from '../calibration/targets.js';
  * @property {number} [score]    the ring it landed on (its Bullseye value), 0 when outside the rings (scored sessions only)
  * @property {number} [points]   what the hit was worth in the session's game, when that is not Bullseye
  * @property {string} [zone]     on a target made of zones: the zone it landed in, or 'off'
- * @property {string} [call]     in Called shot: the id of the spot being called when the hit landed
+ * @property {string} [call]     where the game had got to when the hit landed: in Called shot the id of the spot being
+ *                               called, in 301 the points left, in Clear the stall which things were down (games/games.js)
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)
@@ -79,7 +80,7 @@ export function groupSizeMm(hits, target, printScale = 1) {
  */
 export function summarizeSession({ hits, scored, targetId, printScale, game }) {
   if (!scored) {
-    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, avgCallMs: null, game: null };
+    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, avgCallMs: null, left: null, finished: null, goalName: null, game: null };
   }
   const target = getTarget(targetId ?? undefined);
   const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY, call: hit.call }));
@@ -101,6 +102,12 @@ export function summarizeSession({ hits, scored, targetId, printScale, game }) {
     onGoal: totals.onGoal,
     /** Called shot: average time from one call being hit to the next, ms; null otherwise or with too few. */
     avgCallMs: averageCallMs(hits, target, rules),
+    /** What a hit on the goal is called, where the game has one: "On ring 5", "On the X", "Called and hit". */
+    goalName: goalMarkLabel(rules, target),
+    /** 301: points still to go. Clear the stall: things still standing. Null in other games. */
+    left: totals.left,
+    /** Whether a game with an end (301, Clear the stall) was finished; null in other games. */
+    finished: totals.finished,
     /** The game the totals were worked out for. */
     game: rules,
   };

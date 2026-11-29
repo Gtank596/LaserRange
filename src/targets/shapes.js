@@ -106,6 +106,8 @@ export function shapeContains(shape, x, y) {
     return (((angle - shape.a0) % 360) + 360) % 360 < shape.a1 - shape.a0;
   }
   if (shape.type === 'stroke') return distanceToLine(shape.points, x, y) <= shape.width / 2 + 1e-9;
+  // A band: inside one shape and outside another (a ring round the middle of the silhouette).
+  if (shape.type === 'band') return shapeContains(shape.outer, x, y) && !shapeContains(shape.inner, x, y);
   return false;
 }
 
@@ -114,9 +116,13 @@ const n1 = (value) => Math.round(value * 10) / 10;
 /** A 'stroke' shape as the SVG path of its centre line. */
 export const strokeLinePath = (shape) => `M${shape.points.map(([x, y]) => `${n1(x)} ${n1(y)}`).join('L')}`;
 
-/** The shape as an SVG path to fill. A 'stroke' has none (it is drawn as a line). */
+/**
+ * The shape as an SVG path to fill. A 'stroke' has none (it is drawn as a line).
+ * A 'band' is its outer shape and its inner one together: fill it with fill-rule evenodd.
+ */
 export function shapePath(shape) {
   if (shape.type === 'stroke') return '';
+  if (shape.type === 'band') return shapePath(shape.outer) + shapePath(shape.inner);
   if (shape.type === 'sector') {
     const at = (r, a) => `${n1(shape.cx + r * Math.sin((a * Math.PI) / 180))} ${n1(shape.cy - r * Math.cos((a * Math.PI) / 180))}`;
     const { r0, r1, a0, a1 } = shape;
@@ -138,7 +144,8 @@ export function shapePath(shape) {
  * @param {number} scale canvas pixels per millimetre
  */
 export function traceShape(ctx, shape, place, scale) {
-  if (shape.type === 'stroke') return;
+  // A band is only ever something to pick out on screen, never part of a target's picture.
+  if (shape.type === 'stroke' || shape.type === 'band') return;
   if (shape.type === 'sector') {
     const [px, py] = place(shape.cx, shape.cy);
     // A canvas measures angles from the right; these are measured from straight up.
@@ -168,6 +175,7 @@ export function traceShape(ctx, shape, place, scale) {
 
 /** The box around a shape: { x0, y0, x1, y1 } in mm. */
 export function shapeBounds(shape) {
+  if (shape.type === 'band') return shapeBounds(shape.outer);
   if (shape.type === 'circle') return { x0: shape.cx - shape.r, y0: shape.cy - shape.r, x1: shape.cx + shape.r, y1: shape.cy + shape.r };
   if (shape.type === 'ellipse') return { x0: shape.cx - shape.rx, y0: shape.cy - shape.ry, x1: shape.cx + shape.rx, y1: shape.cy + shape.ry };
   // For a slice, the box of the whole circle it is cut from: good enough for keeping it on the sheet.

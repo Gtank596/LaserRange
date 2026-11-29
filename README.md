@@ -45,10 +45,12 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
-| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest, 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Octagon (three eight-sided boxes, one inside the next: 5, 3, 1; first called Practical, with letters on its zones). Then Carnival (a stall with ducks, bottles, cans and a star: 6, 8, 4 and 10). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Octagon drawn and unit-tested only; Darts and Carnival also run as sessions). **Silhouette, Darts, Octagon and Carnival have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
+| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest: 11 on the X, then 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Octagon (three eight-sided boxes, one inside the next: 5, 3, 1; first called Practical, with letters on its zones). Then Carnival (a stall with ducks, bottles, cans and a star: 6, 8, 4 and 10). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Octagon drawn and unit-tested only; Darts and Carnival also run as sessions). **Silhouette, Darts, Octagon and Carnival have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **On the iPhone Gabriel reported hearing every call (Nov 29); no session export from that run** |
 | Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of all four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. **Not tried on paper or on the phone: the marked sheets have not been printed** |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
+| Two games that have an end, each on one target: 301 on Darts (count down from 301 to exactly 0, with busts) and Clear the stall on Carnival (knock each of the 16 things down once). Each hit and what is left is said out loud, and the session ends by itself when the game is finished | Built; each played through to its end as a simulated session in a desktop browser, with flashes aimed by a temporary test hook that is not in the app. **Not run on the phone or with a real light** |
+| Ring hunt and Called shot on Silhouette, where the X is ring 11 | Built; each run as a simulated session in a desktop browser. **Not run on the phone** |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
@@ -529,7 +531,7 @@ so every target can be found and lined up the same way; what differs is the fram
 | Deer | 184 × 244 mm, upright | Heart 10, lungs 8, elsewhere on the deer 3 (the antlers included), a miss 0 |
 | Rescue | 184 × 244 mm, upright | A marked spot on the threat (head, shoulder, elbow, hip) 10, the rest of the threat's head 8, the rest of the threat's arm 5, the rest of the threat's body 5, the friend −10, a miss 0 |
 | Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
-| Silhouette | 184 × 244 mm, upright | The X and the ring round it 10, then 9, 8 and 7 going out; the rest of the figure 5; a miss 0 |
+| Silhouette | 184 × 244 mm, upright | The X 11, the ring round it 10, then 9, 8 and 7 going out; the rest of the figure 5; a miss 0. The X is still printed as an X |
 | Darts | 184 × 244 mm, upright | Each number scores itself; the outer ring doubles it and the inner ring trebles it; bull 50, the ring round it 25; a miss 0. The most one hit can score is 60 |
 | Octagon | 184 × 244 mm, upright | The inner box 5, the box round it 3, the outer box 1, a miss 0 |
 | Carnival | 184 × 244 mm, upright | The star 10, a bottle 8, a duck 6, a can 4; a shelf, the star's string or a gap between things is a miss, 0 |
@@ -568,7 +570,8 @@ so every target can be found and lined up the same way; what differs is the fram
   and the cans' rims are drawn only.
 - **Called shot on Darts** calls a number or the bull, and any part of the called number's slice counts. On
   Carnival it calls a duck, a bottle, the star, the can on top of the stack, or one of the two cans standing
-  alone. Silhouette and Octagon have no Called shot.
+  alone. On Silhouette it calls the X or one of the rings, and only the ring itself counts, not what is
+  inside it. Octagon has no Called shot.
 - **Adding a target** means adding it to `src/targets/zoneTargets.js`. Corners placed by hand (the fallback
   screen) work for the ring target only.
 - The Rescue target is a human-shaped no-shoot target, a step away from the brief's "friendly rather than
@@ -660,8 +663,28 @@ top of the session screen and remembered on the device.
   call stays; on Rescue the friend still costs 10. On Five dots anywhere in the called dot counts. The third
   headline number is the count of calls hit, and Details gives the average time from one call being hit to
   the next. The deer has no Called shot: it has nothing to call but its heart and lungs.
-- Each hit in Called shot saves what was being called when it landed (`call`), so the session can be scored
-  again when it is read, like any other. The game setting saves whether calls were spoken
+- **Ring hunt and Called shot on Silhouette.** The silhouette lists its rings, so both games work on it.
+  There a ring is named by what it scores: ring 7 on the outside up to ring 10, and the X, which scores 11, is
+  ring 11. Ring hunt scores as on the ring target (10 on the ring, 5 next to it, 3 anywhere else on the
+  figure, 0 off it); the picker is the figure's chest, tapped the same way. The rest of the figure is not a
+  ring and cannot be picked.
+- **301** (Darts only): start at 301, and each hit takes its score off, doubles and trebles included. A hit
+  worth more than is left is a bust and takes nothing off. Reaching exactly 0 finishes the game, on any part
+  of the board: there is no rule that the last hit must be a double. The large line on the session screen
+  shows what is left.
+- **Clear the stall** (Carnival only): each of the sixteen things counts once. The first hit knocks it down
+  and scores its points; it is then drawn dimmed with a dashed outline, and a hit on it scores nothing. The
+  game is finished when nothing is left standing. The whole stall is worth 92.
+- **Games with an end.** When 301 or Clear the stall is finished the session ends by itself and is saved, as
+  if Stop had been tapped. The result says so, and Details says how many hits it took. For these two games the
+  percentage is how far through the game the session got.
+- **What is said.** In 301: the hit and what is left ("Treble 20. 241 left"), "Bust. 31 left", "Miss", and
+  "Game!" at the end. In Clear the stall: "Duck. 15 left", "That duck is already down", "Miss", and "All
+  clear!". Each can be switched off under the game, like Called shot's calls. Not heard on the phone yet for
+  these two games.
+- Each hit in Called shot, 301 and Clear the stall saves where the game had got to when it landed (`call`:
+  the spot being called, the points left, or which things were down), so the session can be scored again when
+  it is read, like any other. The game setting saves whether it was spoken
   (`game: { id: 'call', voice: true }`).
 - **The spoken call** uses the browser's own speech, so nothing is downloaded or sent. Browsers only let a page
   speak after a tap, so the tap on Start session says a silent word first. On the iPhone Gabriel reported
@@ -680,6 +703,11 @@ top of the session screen and remembered on the device.
   is no game: hits are only counted.
 - Adding a game means adding it to `src/games/games.js` (its rules, its words) and, if it needs a setting, to
   the picker in `src/ui/gamePicker.js`. Games work from ring numbers, so they carry over to other ring targets.
+  A target offers Ring hunt if it lists `rings`, Called shot if it lists `calls`, and a game of its own if it
+  names one in `games`.
+- On the tall sheets the hit map now draws every hit inside the frame. Before, a hit more than a little over
+  100 mm from the middle (a bottom corner of the sheet) was left off the map and counted as "outside the
+  rings", though it was scored correctly.
 - **Run once on the phone** (see "The first counted cartridge run"): 8 of 8 flashes counted, each on the ring
   Gabriel saw it land on. Ring hunt asks more of hit placement than Bullseye does, since one ring is 8 mm
   wide; that one run is all the evidence so far that placement is good enough for it.

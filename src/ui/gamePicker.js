@@ -1,10 +1,11 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
-import { availableGames, callables, CALL_POINTS, cleanGame, GAMES, neighbourRings, RING_HUNT_POINTS } from '../games/games.js';
-import { signedPoints } from '../targets/zones.js';
+import { availableGames, callables, CALL_POINTS, cleanGame, COUNTDOWN_START, GAMES, isStateful, neighbourRings, RING_HUNT_POINTS, ringRange, ringShort, ringWords } from '../games/games.js';
+import { shapeBounds, shapePath } from '../targets/shapes.js';
+import { signedPoints, zoneAt } from '../targets/zones.js';
 import { icons } from './icons.js';
 import { ringBand, ringBandPath } from './targetOverlay.js';
 
-// The game picker on the session screen: two tiles to choose the game, and
+// The game picker on the session screen: tiles to choose the game, and
 // for Ring hunt a target you tap to choose the ring (with - and + beside it,
 // which do the same thing for anyone who would rather not tap a thin ring).
 //
@@ -16,11 +17,32 @@ const GLYPHS = {
   bullseye: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6" class="glyph__ring"/><circle r="2.6" class="glyph__goal"/></svg>`,
   ring: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6.2" class="glyph__band"/><circle r="2" class="glyph__ring"/></svg>`,
   zones: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="4" class="glyph__ring"/><circle cx="-2" cy="1" r="4" class="glyph__goal"/></svg>`,
+  countdown: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><path d="M0 0L-3.1 -9.5A10 10 0 0 1 3.1 -9.5Z" class="glyph__goal"/><circle r="5.4" class="glyph__ring"/></svg>`,
+  clear: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><rect x="-10" y="1" width="9" height="9" rx="1" class="glyph__ring"/><rect x="1" y="1" width="9" height="9" rx="1" class="glyph__ring"/><rect x="-4.5" y="-10" width="9" height="9" rx="1" class="glyph__goal"/></svg>`,
   call: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle cx="-6" cy="-5" r="3" class="glyph__ring"/><circle cx="6" cy="-5" r="3" class="glyph__ring"/><circle cx="-6" cy="6" r="3" class="glyph__ring"/><circle cx="6" cy="6" r="3.4" class="glyph__goal"/><circle cx="6" cy="6" r="6" class="glyph__band glyph__band--thin"/></svg>`,
 };
 
+/** A zone target that has rings (the silhouette), with one ring picked. Drawn in millimetres, like the target. */
+function zoneRingPickerSvg(ring, target) {
+  const near = neighbourRings(ring, target);
+  const state = (value) => (value === ring ? ' pick__band--on' : near.includes(value) ? ' pick__band--near' : '');
+  // Whatever is not a ring (the rest of the figure) is drawn plain behind them.
+  const rest = target.zones.filter((zone) => !target.rings.some((item) => item.zone === zone.id)).flatMap((zone) => zone.shapes);
+  // The picture shows the rings and a little of what is round them, so the rings are big enough to tap.
+  const boxes = target.rings.map((item) => shapeBounds(item.shape));
+  const x0 = Math.min(...boxes.map((box) => box.x0)) - 9;
+  const y0 = Math.min(...boxes.map((box) => box.y0)) - 9;
+  const x1 = Math.max(...boxes.map((box) => box.x1)) + 9;
+  const y1 = Math.max(...boxes.map((box) => box.y1)) + 9;
+  const back = `<path class="pick__band pick__band--back" d="${rest.map(shapePath).join('')}"/>`;
+  const bands = target.rings.map((item) => `<path class="pick__band${state(item.value)}" fill-rule="evenodd" d="${shapePath(item.shape)}"/>`);
+  const numbers = target.rings.map((item) => `<text class="pick__number${item.value === ring ? ' pick__number--on' : ''}" x="${item.at.x}" y="${item.at.y}">${item.short}</text>`);
+  return `<svg class="pick__target pick__target--tall" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" role="img" aria-label="Target with ${ringWords(ring, target)} picked. Tap a ring to pick it.">${back}${bands.join('')}${numbers.join('')}</svg>`;
+}
+
 /** The target with one ring picked. Every ring carries its number. */
 function ringPickerSvg(ring, target) {
+  if (target.kind === 'zones') return zoneRingPickerSvg(ring, target);
   const near = neighbourRings(ring, target);
   const bands = [];
   const numbers = [];
@@ -49,6 +71,31 @@ function callHtml(game, target) {
       </ul>
       <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each call out loud</span></label>
       <p class="fine-print">The call is shown on screen and stays until it is hit; then the next one comes, never the same twice running. Turn the sound up to hear the calls; if nothing is heard the game still works from the screen.</p>
+    </div>`;
+}
+
+/** 301's settings: how it goes, and whether to say each hit. */
+function countdownHtml(game) {
+  return `
+    <div class="pick">
+      <ul class="pick__points" aria-label="How it goes">
+        <li><strong>${COUNTDOWN_START}</strong>to start from</li>
+        <li><strong>−</strong>each hit takes its score off</li>
+        <li><strong>0</strong>exactly, to finish</li>
+      </ul>
+      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each hit, and what is left, out loud</span></label>
+      <p class="fine-print">Scored as the board is: a number, doubled on the outer ring and trebled on the inner one; the bull 50 and the ring round it 25. A hit worth more than is left is a bust and takes nothing off. The session ends by itself when you reach 0.</p>
+    </div>`;
+}
+
+/** Clear the stall's settings: what each thing is worth, and whether to say each hit. */
+function clearHtml(game, target) {
+  const rows = target.zones.map((zone) => `<li class="zone-list__row zone-list__row--${zone.role}"><strong>${signedPoints(zone.points)}</strong><span>${zone.name}, the first time it is hit</span></li>`).join('');
+  return `
+    <div class="pick">
+      <ul class="zone-list" aria-label="Points for each thing on the stall">${rows}<li class="zone-list__row"><strong>0</strong><span>Something already down, or a miss</span></li></ul>
+      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each hit, and how many are left, out loud</span></label>
+      <p class="fine-print">Each of the ${target.things.length} things on the stall counts once: the first hit knocks it down, and it is shown as gone on the screen. The session ends by itself when nothing is left standing.</p>
     </div>`;
 }
 
@@ -86,18 +133,19 @@ function html(game, target, enabled) {
     .join('');
 
   const p = RING_HUNT_POINTS;
+  const range = ringRange(target);
   const ringPart =
     game.id === 'ring'
       ? `
       <div class="pick">
         ${ringPickerSvg(game.ring, target)}
         <div class="pick__stepper">
-          <button class="btn btn--secondary pick__step" type="button" data-step="-1" aria-label="One ring further out"${game.ring <= 1 ? ' disabled' : ''}>−</button>
-          <p class="pick__value" aria-live="polite"><span>Your ring</span><strong>${game.ring}</strong></p>
-          <button class="btn btn--secondary pick__step" type="button" data-step="1" aria-label="One ring further in"${game.ring >= target.ringCount ? ' disabled' : ''}>+</button>
+          <button class="btn btn--secondary pick__step" type="button" data-step="-1" aria-label="One ring further out"${game.ring <= range.min ? ' disabled' : ''}>−</button>
+          <p class="pick__value" aria-live="polite"><span>Your ring</span><strong>${ringShort(game.ring, target)}</strong></p>
+          <button class="btn btn--secondary pick__step" type="button" data-step="1" aria-label="One ring further in"${game.ring >= range.max ? ' disabled' : ''}>+</button>
         </div>
         <ul class="pick__points" aria-label="Points">
-          <li><strong>${p.on}</strong>on ring ${game.ring}</li>
+          <li><strong>${p.on}</strong>on ${ringWords(game.ring, target)}</li>
           <li><strong>${p.near}</strong>next to it</li>
           <li><strong>${p.far}</strong>anywhere else</li>
         </ul>
@@ -105,6 +153,10 @@ function html(game, target, enabled) {
       </div>`
       : game.id === 'call'
         ? callHtml(game, target)
+        : game.id === 'countdown'
+          ? countdownHtml(game)
+          : game.id === 'clear'
+            ? clearHtml(game, target)
         : game.id === 'zones'
           ? zonesHtml(target, true)
           : '';
@@ -130,8 +182,8 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
   let active = enabled;
   /** The ring last picked, kept while Bullseye is selected so switching back does not lose it. */
   let lastRing = current.id === 'ring' ? current.ring : null;
-  /** Whether Called shot speaks, kept the same way. */
-  let lastVoice = current.id === 'call' ? current.voice : true;
+  /** Whether a game that speaks does, kept the same way. */
+  let lastVoice = isStateful(current) ? current.voice : true;
 
   const render = () => {
     container.innerHTML = html(current, target, active);
@@ -140,7 +192,7 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
   const choose = (next) => {
     current = cleanGame(next, target);
     if (current.id === 'ring') lastRing = current.ring;
-    if (current.id === 'call') lastVoice = current.voice;
+    if (isStateful(current)) lastVoice = current.voice;
     render();
     onChange(current);
   };
@@ -150,7 +202,7 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
     const tile = el.closest('[data-game]');
     if (tile) {
       const id = tile.getAttribute('data-game');
-      if (id !== current.id) choose(id === 'ring' ? { id, ring: lastRing ?? undefined } : id === 'call' ? { id, voice: lastVoice } : { id });
+      if (id !== current.id) choose(id === 'ring' ? { id, ring: lastRing ?? undefined } : isStateful({ id }) ? { id, voice: lastVoice } : { id });
       // Rendering replaced the tile: put the focus back on the one now selected.
       container.querySelector(`[data-game="${id}"]`)?.focus();
       return;
@@ -164,6 +216,15 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
       return;
     }
     const svg = el.closest('.pick__target');
+    if (svg && current.id === 'ring' && target.kind === 'zones') {
+      // The drawing is in millimetres: find the ring under the finger as a hit would be placed.
+      const box = svg.getBoundingClientRect();
+      const view = svg.viewBox.baseVal;
+      const zone = zoneAt(target, view.x + ((event.clientX - box.left) / box.width) * view.width, view.y + ((event.clientY - box.top) / box.height) * view.height);
+      const picked = zone ? target.rings.find((item) => item.zone === zone.id) : null;
+      if (picked) choose({ id: 'ring', ring: picked.value });
+      return;
+    }
     if (svg && current.id === 'ring') {
       // Which ring is under the finger: by distance from the centre, so a tap
       // need not land exactly on a thin band.
@@ -176,8 +237,8 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
 
   container.addEventListener('change', (event) => {
     const box = /** @type {HTMLInputElement} */ (event.target);
-    if (box.matches?.('[data-voice]') && current.id === 'call') {
-      choose({ id: 'call', voice: box.checked });
+    if (box.matches?.('[data-voice]') && isStateful(current)) {
+      choose({ id: current.id, voice: box.checked });
       container.querySelector('[data-voice]')?.focus();
     }
   });

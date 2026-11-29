@@ -1,7 +1,7 @@
 import { CHECK_BAR_MM, safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
-import { describeJudged, gameLabel, gameRules, judgeHit } from '../games/games.js';
+import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
 import { describeFlashLengths, flashLengths, summarizeSession } from '../sessions/metrics.js';
 import { describeSkips } from '../sessions/skips.js';
 import { targetLegend, targetOverlaySvg } from './targetOverlay.js';
@@ -40,17 +40,21 @@ export function sessionTagsHtml(session) {
 
 /**
  * The three headline tiles. Score and accuracy show a dash when the session
- * was not scored. In Ring hunt the third tile is the number of hits on the
- * chosen ring, which is what that game is about.
+ * was not scored. In a game with a goal of its own the third tile is that:
+ * hits on the chosen ring, calls hit, points left in 301, things knocked down.
  */
 export function sessionStatsHtml(summary, label = 'Session summary') {
   const score = summary.scored ? summary.score : '–';
   const accuracy = summary.scored && summary.accuracyPct !== null ? `${summary.accuracyPct}%` : '–';
   const third =
     summary.game?.id === 'ring'
-      ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">On ring ${summary.game.ring}</span></div>`
+      ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">${summary.goalName}</span></div>`
       : summary.game?.id === 'call'
         ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">Calls hit</span></div>`
+        : summary.game?.id === 'countdown'
+          ? `<div class="stat stat--goal"><span class="stat__value">${summary.left}</span><span class="stat__label">Left of ${COUNTDOWN_START}</span></div>`
+          : summary.game?.id === 'clear'
+            ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">Down, of ${summary.onGoal + summary.left}</span></div>`
         : `<div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>`;
   return `
     <section class="stats" aria-label="${label}">
@@ -62,22 +66,34 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
 
 /**
  * Hits as target-overlay points. Hits beyond the drawing's edge are left out
- * and counted. In a game with a goal ring, each point says whether it is on it.
+ * and counted: on the ring target that is just outside the outer ring, on a
+ * tall sheet it is the frame. In a game with a goal, each point says whether
+ * it is on it.
  */
 export function targetPoints(session) {
   const target = getTarget(session.targetId ?? undefined);
   const game = sessionGame(session);
-  const inView = session.hits.filter((hit) => Math.hypot(hit.targetX, hit.targetY) <= 1.03);
+  const onDrawing =
+    target.kind === 'zones'
+      ? (hit) => Math.abs(hit.targetX) <= target.widthMm / 2 / target.unitMm && Math.abs(hit.targetY) <= target.heightMm / 2 / target.unitMm
+      : (hit) => Math.hypot(hit.targetX, hit.targetY) <= 1.03;
+  const inView = session.hits.filter(onDrawing);
+  // Clear the stall: what was down once the last hit had landed.
+  const last = session.hits[session.hits.length - 1];
+  const down = game?.id === 'clear' && last ? downShapes(target, game, callAfter(target, game, last.call, judgeHit({ x: last.targetX, y: last.targetY }, target, game, last.call))) : [];
   return {
     points: inView.map((hit) => ({
       x: hit.targetX,
       y: hit.targetY,
-      onGoal: ['on', 'called'].includes(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call).zone),
+      onGoal: GOAL_ZONES.includes(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call).zone),
     })),
     outside: session.hits.length - inView.length,
-    goalRing: game?.id === 'ring' ? game.ring : null,
-    // What the diamond marker means, when it is not "on the chosen ring".
-    goalLabel: game?.id === 'call' ? 'Called and hit' : null,
+    // The ring picked out on the ring target; a zone target picks its ring out by shape.
+    goalRing: game?.id === 'ring' && target.kind !== 'zones' ? game.ring : null,
+    goalShape: game ? goalShape(target, game) : null,
+    downShapes: down,
+    // What the diamond marker means, in a game that has one.
+    goalLabel: session.scored ? summarizeSession(session).goalName : null,
   };
 }
 
@@ -91,13 +107,13 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
       </section>`;
   }
   const target = getTarget(session.targetId ?? undefined);
-  const { points, outside, goalRing, goalLabel } = targetPoints(session);
+  const { points, outside, goalRing, goalLabel, goalShape: ringShape, downShapes: down } = targetPoints(session);
   return `
     <section class="card">
       <div class="card__head"><h2 class="card__title">${title}</h2>${sessionTagsHtml(session)}</div>
-      ${targetOverlaySvg({ hits: points, target, goalRing, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
+      ${targetOverlaySvg({ hits: points, target, goalRing, goalShape: ringShape, downShapes: down, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
       ${targetLegend({ goalRing, goalLabel })}
-      ${outside ? `<p class="fine-print">${outside} hit${outside === 1 ? '' : 's'} landed outside the rings and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
+      ${outside ? `<p class="fine-print">${outside} hit${outside === 1 ? '' : 's'} landed outside the ${target.kind === 'zones' ? 'sheet' : 'rings'} and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
     </section>`;
 }
 
@@ -189,8 +205,23 @@ export function sessionSummaryHtml(session) {
         }
         ${
           summary.game?.id === 'ring'
-            ? `<div class="metric"><dt>On ring ${summary.game.ring}</dt><dd>${summary.onGoal} of ${summary.hits}</dd></div>
+            ? `<div class="metric"><dt>${summary.goalName}</dt><dd>${summary.onGoal} of ${summary.hits}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}${summary.accuracyPct !== null ? ` <small>${summary.accuracyPct}%</small>` : ''}</dd></div>`
+            : ''
+        }
+        ${
+          summary.game?.id === 'countdown'
+            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Finished: ${COUNTDOWN_START} down to 0 in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.left} left of ${COUNTDOWN_START} <small>not finished</small>`}</dd></div>
+               <div class="metric"><dt>Busts</dt><dd>${summary.zoneCounts.bust ?? 0}</dd></div>
+               <div class="metric"><dt>Missed the board</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>`
+            : ''
+        }
+        ${
+          summary.game?.id === 'clear'
+            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Stall cleared: all ${summary.onGoal} down in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.onGoal} down, ${summary.left} still standing <small>not finished</small>`}</dd></div>
+               <div class="metric"><dt>On something already down</dt><dd>${summary.zoneCounts.again ?? 0}</dd></div>
+               <div class="metric"><dt>Missed</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>
+               <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
             : ''
         }
         <div class="metric metric--wide"><dt>Group size</dt><dd>${group}</dd></div>

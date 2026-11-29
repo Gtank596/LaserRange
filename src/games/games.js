@@ -24,6 +24,22 @@ import { signedPoints, zoneAt } from '../targets/zones.js';
 //             something that must not be hit still costs what it costs.
 //             Each hit remembers what was being called when it landed, so a
 //             saved session can be scored again.
+//   countdown "301", on the dartboard: start at 301 and each hit takes its
+//             score off. A hit worth more than is left is a bust and takes
+//             nothing off. Reaching exactly 0 finishes the game.
+//   clear     "Clear the stall", on the carnival: every duck, bottle and can,
+//             and the star, counts once. The first hit knocks it down and
+//             scores its points; a hit on it after that scores nothing. The
+//             game is finished when nothing is left standing.
+//
+// Ring hunt and Called shot are also played on a zone target that lists its
+// rings (the silhouette): there a ring is named by what it scores, 7 to 10,
+// and the X in the middle is ring 11.
+//
+// Called shot, 301 and Clear the stall are judged against where the game had
+// got to when the hit landed. That is kept on each hit as `call`: the id of
+// the spot being called, the points still left, or which things were already
+// down. So any hit of a saved session can be judged again by itself.
 //
 // A ring is named by its ordinary value: "ring 5" is the ring that scores 5
 // in Bullseye. On the 10-ring target each ring is 8 mm wide on paper.
@@ -39,15 +55,48 @@ export const GAMES = Object.freeze({
   ring: Object.freeze({ id: 'ring', name: 'Ring hunt', tagline: 'Pick one ring and stay on it. The centre is not the goal.' }),
   zones: Object.freeze({ id: 'zones', name: 'Free aim', tagline: 'Every part of the target has its own points.' }),
   call: Object.freeze({ id: 'call', name: 'Called shot', tagline: 'The app calls a spot. Hit it, and it calls the next.' }),
+  countdown: Object.freeze({ id: 'countdown', name: '301', tagline: 'Count down from 301 to exactly zero, as in darts.' }),
+  clear: Object.freeze({ id: 'clear', name: 'Clear the stall', tagline: 'Knock everything down once, in as few shots as you can.' }),
 });
+
+/** Where 301 starts. */
+export const COUNTDOWN_START = 301;
+
+/** The games that keep track of where they have got to, and can say each hit out loud. */
+const STATEFUL = ['call', 'countdown', 'clear'];
+export const isStateful = (game) => Boolean(game) && STATEFUL.includes(game.id);
 
 /** What a hit on the called spot is worth in Called shot. */
 export const CALL_POINTS = 10;
 
 /** The games a target can play, the ordinary one first. */
 export function availableGames(target = TEN_RING_TARGET) {
-  if (target.kind === 'zones') return target.calls?.length ? ['zones', 'call'] : ['zones'];
+  if (target.kind === 'zones') {
+    // Ring hunt needs rings, Called shot needs spots to call, and a target may bring a game of its own.
+    return ['zones', ...(target.rings?.length ? ['ring'] : []), ...(target.calls?.length ? ['call'] : []), ...(target.games ?? [])];
+  }
   return ['bullseye', 'ring', 'call'];
+}
+
+/** The lowest and highest ring Ring hunt can be set to. On a zone target a ring is named by what it scores. */
+export function ringRange(target = TEN_RING_TARGET) {
+  if (target.kind !== 'zones') return { min: 1, max: target.ringCount };
+  const values = (target.rings ?? []).map((ring) => ring.value);
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
+const zoneRing = (ring, target) => (target.kind === 'zones' ? ((target.rings ?? []).find((item) => item.value === ring) ?? null) : null);
+
+/** A ring in words, for the middle of a sentence: "ring 5", or "the X" on the silhouette. */
+export const ringWords = (ring, target = TEN_RING_TARGET) => zoneRing(ring, target)?.name ?? `ring ${ring}`;
+
+/** A ring as briefly as it can be written: "5", "X". */
+export const ringShort = (ring, target = TEN_RING_TARGET) => zoneRing(ring, target)?.short ?? String(ring);
+
+/** On a zone target, the shape of the ring Ring hunt is set to, for picking it out on the picture. Null otherwise. */
+export function goalShape(target, game) {
+  const rules = cleanGame(game, target);
+  return rules.id === 'ring' ? (zoneRing(rules.ring, target)?.shape ?? null) : null;
 }
 
 /**
@@ -73,8 +122,11 @@ export function pickCall(target, previousId = null, random = Math.random) {
   return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
 }
 
-/** The ring Ring hunt starts on: the middle of the target. */
-export const defaultRing = (target = TEN_RING_TARGET) => Math.ceil(target.ringCount / 2);
+/** The ring Ring hunt starts on: the middle one. */
+export const defaultRing = (target = TEN_RING_TARGET) => {
+  const { min, max } = ringRange(target);
+  return Math.floor((min + max) / 2);
+};
 
 /**
  * Any value in, a usable game setting out. An unknown game becomes the
@@ -83,7 +135,7 @@ export const defaultRing = (target = TEN_RING_TARGET) => Math.ceil(target.ringCo
  * pulled back onto it.
  * @param {unknown} game
  * @param {{ ringCount: number }} [target]
- * @returns {{ id: 'bullseye' } | { id: 'ring', ring: number } | { id: 'zones' } | { id: 'call', voice: boolean }}
+ * @returns {{ id: 'bullseye' } | { id: 'ring', ring: number } | { id: 'zones' } | { id: 'call' | 'countdown' | 'clear', voice: boolean }}
  */
 export function cleanGame(game, target = TEN_RING_TARGET) {
   // A game the target cannot play (Ring hunt on the deer) becomes the target's ordinary one.
@@ -91,17 +143,162 @@ export function cleanGame(game, target = TEN_RING_TARGET) {
   const id = game && typeof game === 'object' && allowed.includes(game.id) ? game.id : allowed[0];
   if (id === 'ring') {
     const ring = Number.isFinite(game.ring) ? Math.round(game.ring) : defaultRing(target);
-    return { id: 'ring', ring: Math.min(target.ringCount, Math.max(1, ring)) };
+    const { min, max } = ringRange(target);
+    return { id: 'ring', ring: Math.min(max, Math.max(min, ring)) };
   }
-  // voice: whether each call is also said out loud.
-  if (id === 'call') return { id: 'call', voice: game.voice !== false };
+  // voice: whether each call, or each hit, is also said out loud.
+  if (STATEFUL.includes(id)) return { id, voice: game.voice !== false };
   return { id };
 }
 
 /** The rings next to a ring that exist on the target, lowest first. */
 export function neighbourRings(ring, target = TEN_RING_TARGET) {
-  return [ring - 1, ring + 1].filter((n) => n >= 1 && n <= target.ringCount);
+  const { min, max } = ringRange(target);
+  return [ring - 1, ring + 1].filter((n) => n >= min && n <= max);
 }
+
+// --- 301 ---
+
+/** The points still left in 301, from a hit's `call`. Anything that is not a sensible number means the start. */
+export function countdownLeft(call) {
+  const left = typeof call === 'string' && call !== '' ? Number(call) : NaN;
+  return Number.isInteger(left) && left >= 0 && left <= COUNTDOWN_START ? left : COUNTDOWN_START;
+}
+
+/** One hit in 301. zone: 'counted', 'bust' (worth more than was left), 'out' (reached exactly 0) or 'off'. */
+function judgeCountdown(place, target, call) {
+  const zone = zoneAt(target, place.x * target.unitMm, place.y * target.unitMm);
+  if (!zone) return { ring: 0, zone: 'off', zoneName: null, points: 0, max: 0 };
+  const left = countdownLeft(call);
+  if (zone.points > left) return { ring: 0, zone: 'bust', zoneName: zone.name, points: 0, max: 0 };
+  return { ring: 0, zone: zone.points === left ? 'out' : 'counted', zoneName: zone.name, points: zone.points, max: 0 };
+}
+
+// --- Clear the stall ---
+
+/** Which things are down, from a hit's `call`: one character for each of the target's things, '1' for down. */
+function clearState(call, target) {
+  const count = (target.things ?? []).length;
+  return typeof call === 'string' && call.length === count && /^[01]*$/.test(call) ? call : '0'.repeat(count);
+}
+
+/** One hit in Clear the stall. zone: 'down' (knocked one down), 'again' (it was down already) or 'off'. */
+function judgeClear(place, target, call) {
+  const x = place.x * target.unitMm;
+  const y = place.y * target.unitMm;
+  const things = target.things ?? [];
+  const index = things.findIndex((thing) => shapeContains(thing.shape, x, y));
+  if (index < 0) return { ring: 0, zone: 'off', zoneName: null, points: 0, max: 0 };
+  const thing = things[index];
+  const down = clearState(call, target)[index] === '1';
+  return { ring: 0, zone: down ? 'again' : 'down', zoneName: thing.name, thing: thing.id, points: down ? 0 : thing.points, max: 0 };
+}
+
+/** The shapes of the things that are down, for drawing them as gone. */
+export function downShapes(target, game, call) {
+  if (cleanGame(game, target).id !== 'clear') return [];
+  const state = clearState(call, target);
+  return (target.things ?? []).filter((thing, i) => state[i] === '1').map((thing) => thing.shape);
+}
+
+// --- where a game has got to ---
+
+/**
+ * What the first hit of a session is judged against (see `call` at the top of
+ * this file), or null for a game that does not keep track of anything.
+ */
+export function firstCall(target, game, random = Math.random) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'call') return pickCall(target, null, random)?.id ?? null;
+  if (rules.id === 'countdown') return String(COUNTDOWN_START);
+  if (rules.id === 'clear') return clearState(null, target);
+  return null;
+}
+
+/**
+ * What the next hit is judged against, after a hit.
+ * @param {string | null} call what this hit was judged against
+ * @param {{ zone: string, points: number, thing?: string }} judged this hit, from judgeHit
+ */
+export function callAfter(target, game, call, judged, random = Math.random) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'call') return judged.zone === 'called' ? (pickCall(target, call, random)?.id ?? call) : call;
+  if (rules.id === 'countdown') return String(countdownLeft(call) - judged.points);
+  if (rules.id === 'clear') {
+    const state = clearState(call, target);
+    if (judged.zone !== 'down') return state;
+    const index = target.things.findIndex((thing) => thing.id === judged.thing);
+    return state.slice(0, index) + '1' + state.slice(index + 1);
+  }
+  return null;
+}
+
+/** How much is left to do: points in 301, things standing in Clear the stall. Null in other games. */
+export function leftToDo(target, game, call) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'countdown') return countdownLeft(call);
+  if (rules.id === 'clear') return clearState(call, target).split('0').length - 1;
+  return null;
+}
+
+/** Whether the game is finished: 301 has reached 0, or nothing on the stall is left standing. */
+export function isOver(target, game, call) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'clear' && !(target.things ?? []).length) return false;
+  return leftToDo(target, rules, call) === 0;
+}
+
+/** The big line on the session screen: what to hit, or how much is left. Null when the game has none. */
+export function callBanner(target, game, call) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'call') {
+    const called = callables(target).find((item) => item.id === call);
+    return called ? { label: 'Hit', text: called.name } : null;
+  }
+  if (rules.id === 'countdown') return { label: 'Left', text: String(countdownLeft(call)) };
+  if (rules.id === 'clear') return { label: 'Still standing', text: String(leftToDo(target, rules, call)) };
+  return null;
+}
+
+/**
+ * What to say out loud after a hit (or at the start, with no hit yet), or null
+ * for nothing. Whoever is aiming is looking at the target, not at the phone.
+ * @param {object | null} judged the hit just judged, or null at the start
+ * @param {string | null} next what the next hit will be judged against
+ */
+export function spokenLine(target, game, judged, next) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'call') {
+    // Only a new call is said: the first one, and the next after each call is hit.
+    if (judged && judged.zone !== 'called') return null;
+    return callBanner(target, rules, next)?.text ?? null;
+  }
+  if (!judged) return null;
+  if (judged.zone === 'off') return 'Miss';
+  const left = leftToDo(target, rules, next);
+  if (rules.id === 'countdown') {
+    if (judged.zone === 'bust') return `Bust. ${left} left`;
+    if (judged.zone === 'out') return `${judged.zoneName}. Game!`;
+    return `${judged.zoneName}. ${left} left`;
+  }
+  if (rules.id === 'clear') {
+    if (judged.zone === 'again') return `That ${judged.zoneName.toLowerCase()} is already down`;
+    return left === 0 ? `${judged.zoneName}. All clear!` : `${judged.zoneName}. ${left} left`;
+  }
+  return null;
+}
+
+/** What the diamond marker on the hit map stands for in a game, or null when the game has no such hit. */
+export function goalMarkLabel(game, target = TEN_RING_TARGET) {
+  const rules = cleanGame(game, target);
+  if (rules.id === 'ring') return `On ${ringWords(rules.ring, target)}`;
+  if (rules.id === 'call') return 'Called and hit';
+  if (rules.id === 'clear') return 'Knocked one down';
+  return null;
+}
+
+/** The zones (see judgeHit) that count as hitting what the game asks for. */
+export const GOAL_ZONES = Object.freeze(['on', 'called', 'down']);
 
 /**
  * One hit in Called shot.
@@ -129,7 +326,7 @@ function judgeCall(place, target, callId) {
  * @param {{ x: number, y: number }} place position on the target (see calibration/scoring.js)
  * @param {{ ringCount: number }} target
  * @param {unknown} game
- * @param {string | null} [call] in Called shot, the id of the spot that was being called when the hit landed
+ * @param {string | null} [call] where the game had got to when the hit landed (see `call` at the top of this file)
  * @returns {{ ring: number, zone: string, zoneName?: string | null, points: number, max: number }}
  *   ring: the ring it landed on, 0 when off the target (always 0 on a zone target). zone: for Ring hunt,
  *   'on' | 'near' | 'far' | 'off' compared with the chosen ring; for Bullseye, 'ring' or 'off'; on a zone
@@ -138,6 +335,15 @@ function judgeCall(place, target, callId) {
 export function judgeHit(place, target, game, call = null) {
   const rules = cleanGame(game, target);
   if (rules.id === 'call') return judgeCall(place, target, call);
+  if (rules.id === 'countdown') return judgeCountdown(place, target, call);
+  if (rules.id === 'clear') return judgeClear(place, target, call);
+  if (target.kind === 'zones' && rules.id === 'ring') {
+    // Ring hunt on a zone target: the rings are the zones it lists as rings; the rest of the target is "elsewhere".
+    const here = zoneAt(target, place.x * target.unitMm, place.y * target.unitMm);
+    const ring = here ? (target.rings.find((item) => item.zone === here.id)?.value ?? 0) : 0;
+    const zone = !here ? 'off' : ring === rules.ring ? 'on' : ring && Math.abs(ring - rules.ring) === 1 ? 'near' : 'far';
+    return { ring, zone, zoneName: here ? here.name : null, points: RING_HUNT_POINTS[zone], max: RING_HUNT_POINTS.on };
+  }
   if (target.kind === 'zones') {
     const zone = zoneAt(target, place.x * target.unitMm, place.y * target.unitMm);
     return { ring: 0, zone: zone ? zone.id : 'off', zoneName: zone ? zone.name : null, points: zone ? zone.points : 0, max: target.maxPoints };
@@ -157,9 +363,11 @@ export function judgeHit(place, target, game, call = null) {
  * @param {{ x: number, y: number, call?: string }[]} places call: in Called shot, what was being called (see judgeHit)
  * @param {{ ringCount: number }} target
  * @param {unknown} game
- * @returns {{ hits: number, score: number, maxScore: number, accuracyPct: number | null, onGoal: number | null, onTarget: number, zoneCounts: Record<string, number> }}
- *   onGoal: hits on the chosen ring in Ring hunt, or calls hit in Called shot; null otherwise. onTarget: hits that were not misses.
- *   zoneCounts: hits by zone (see judgeHit), misses under 'off'.
+ * @returns {{ hits: number, score: number, maxScore: number, accuracyPct: number | null, onGoal: number | null, onTarget: number, zoneCounts: Record<string, number>, left: number | null, finished: boolean | null }}
+ *   onGoal: hits on the chosen ring in Ring hunt, calls hit in Called shot, or things knocked down in Clear the stall; null otherwise.
+ *   onTarget: hits that were not misses. zoneCounts: hits by zone (see judgeHit), misses under 'off'.
+ *   left, finished: in 301 the points still to go, in Clear the stall the things still standing, and whether the game was finished; null otherwise.
+ *   In those two games maxScore is the whole game (301, or everything on the stall), so accuracyPct is how far through it the session got.
  */
 export function scoreGame(places, target, game) {
   const rules = cleanGame(game, target);
@@ -173,9 +381,22 @@ export function scoreGame(places, target, game) {
     const judged = judgeHit(place, target, rules, place.call);
     score += judged.points;
     maxScore += judged.max;
-    if (judged.zone === 'on' || judged.zone === 'called') onGoal += 1;
+    if (GOAL_ZONES.includes(judged.zone)) onGoal += 1;
     if (judged.zone !== 'off') onTarget += 1;
     zoneCounts[judged.zone] = (zoneCounts[judged.zone] ?? 0) + 1;
+  }
+  let left = null;
+  let finished = null;
+  if (rules.id === 'countdown') {
+    maxScore = COUNTDOWN_START;
+    left = Math.max(0, COUNTDOWN_START - score);
+    finished = left === 0;
+  }
+  if (rules.id === 'clear') {
+    const things = target.things ?? [];
+    maxScore = things.reduce((sum, thing) => sum + thing.points, 0);
+    left = things.length - onGoal;
+    finished = things.length > 0 && left === 0;
   }
   return {
     hits: places.length,
@@ -183,9 +404,11 @@ export function scoreGame(places, target, game) {
     maxScore,
     // A score below zero (hits on something that must not be hit) reads as 0%.
     accuracyPct: maxScore === 0 ? null : Math.round((Math.max(0, score) / maxScore) * 100),
-    onGoal: rules.id === 'ring' || rules.id === 'call' ? onGoal : null,
+    onGoal: ['ring', 'call', 'clear'].includes(rules.id) ? onGoal : null,
     onTarget,
     zoneCounts,
+    left,
+    finished,
   };
 }
 
@@ -193,6 +416,8 @@ export function scoreGame(places, target, game) {
 export function gameLabel(game, target = TEN_RING_TARGET) {
   const rules = cleanGame(game, target);
   if (rules.id === 'call') return target.kind === 'zones' ? `${target.name} · ${GAMES.call.name}` : GAMES.call.name;
+  if (rules.id === 'countdown' || rules.id === 'clear') return `${target.name} · ${GAMES[rules.id].name}`;
+  if (target.kind === 'zones' && rules.id === 'ring') return `${target.name} · ${GAMES.ring.name} ${ringShort(rules.ring, target)}`;
   if (target.kind === 'zones') return target.name;
   return rules.id === 'ring' ? `${GAMES.ring.name} · ring ${rules.ring}` : GAMES.bullseye.name;
 }
@@ -204,7 +429,15 @@ export function gameRules(game, target = TEN_RING_TARGET) {
     const cost = avoid.length ? ` ${avoid.map((zone) => zone.name).join(', ')} still costs ${-avoid[0].points}.` : '';
     return `The app calls ${target.kind === 'zones' ? 'a spot' : 'a ring'}. ${CALL_POINTS} points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit.${cost}`;
   }
-  if (target.kind === 'zones') {
+  const set = cleanGame(game, target);
+  if (set.id === 'countdown') {
+    return `Start at ${COUNTDOWN_START}. Each hit takes its score off, doubles and trebles included. A hit worth more than is left is a bust and takes nothing off. Reach exactly 0 to finish.`;
+  }
+  if (set.id === 'clear') {
+    const worth = target.zones.map((zone) => `${zone.name.toLowerCase()} ${zone.points}`).join(', ');
+    return `Everything on the stall counts once: the first hit knocks it down and scores its points (${worth}), and hitting it again scores nothing. Knock all ${target.things.length} down to finish.`;
+  }
+  if (target.kind === 'zones' && set.id !== 'ring') {
     // A target with many pieces states its rules itself, in a sentence.
     if (target.rules) return target.rules;
     return `${target.zones.map((zone) => `${zone.name} ${signedPoints(zone.points)}`).join(', ')}. A miss scores 0.${target.decorNote ? ` ${target.decorNote}` : ''}`;
@@ -212,9 +445,9 @@ export function gameRules(game, target = TEN_RING_TARGET) {
   const rules = cleanGame(game, target);
   if (rules.id !== 'ring') return `${target.ringCount} points in the centre, down to 1 on the outer ring.`;
   const near = neighbourRings(rules.ring, target);
-  const nearText = near.length === 2 ? `rings ${near[0]} and ${near[1]}` : `ring ${near[0]}`;
+  const nearText = near.map((ring) => ringWords(ring, target)).join(' and ').replace(/^ring (\d+) and ring (\d+)$/, 'rings $1 and $2');
   const p = RING_HUNT_POINTS;
-  return `${p.on} points on ring ${rules.ring}, ${p.near} on ${nearText}, ${p.far} anywhere else on the target.`;
+  return `${p.on} points on ${ringWords(rules.ring, target)}, ${p.near} on ${nearText}, ${p.far} anywhere else on the target.`;
 }
 
 /**
@@ -230,12 +463,23 @@ export function describeJudged(judged, game, target = TEN_RING_TARGET) {
     if (judged.zone === 'off') return `missed · ${points}`;
     return `${judged.zoneName} · ${points}`;
   }
+  if (rules.id === 'countdown') {
+    if (judged.zone === 'off') return `missed · ${points}`;
+    if (judged.zone === 'bust') return `${judged.zoneName}, a bust: more than was left · ${points}`;
+    return `${judged.zoneName} · ${points}${judged.zone === 'out' ? ', and out' : ''}`;
+  }
+  if (rules.id === 'clear') {
+    if (judged.zone === 'off') return `missed · ${points}`;
+    return judged.zone === 'again' ? `${judged.zoneName}, already down · ${points}` : `${judged.zoneName} down · ${points}`;
+  }
   if (rules.id === 'zones') return judged.zone === 'off' ? `missed · ${points}` : `${judged.zoneName} · ${points}`;
   if (judged.zone === 'off') return rules.id === 'ring' ? `off the target · ${points}` : 'outside the rings';
   if (rules.id !== 'ring') return `ring ${judged.ring}`;
   if (judged.zone === 'on') return `on your ring · ${points}`;
-  if (judged.zone === 'near') return `ring ${judged.ring}, next to yours · ${points}`;
-  return `ring ${judged.ring} · ${points}`;
+  // On a zone target, a hit that is on no ring at all is named by where it is ("rest of the figure").
+  const here = judged.ring ? ringWords(judged.ring, target) : (judged.zoneName ?? 'the target').toLowerCase();
+  if (judged.zone === 'near') return `${here}, next to yours · ${points}`;
+  return `${here} · ${points}`;
 }
 
 /**

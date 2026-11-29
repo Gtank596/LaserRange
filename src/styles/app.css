@@ -1690,3 +1690,23 @@ details.card[open] > summary {
     animation: none;
   }
 }
+
+/* Ring hunt on a tall target (the silhouette): the picker is the figure, not a square of rings. */
+.pick__target--tall {
+  max-width: 250px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+
+.pick__band--back {
+  fill: var(--card);
+}
+
+/* Clear the stall: something knocked down. Dimmed, with a dashed outline. */
+.target__down {
+  fill: var(--surface);
+  fill-opacity: 0.86;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 2.2;
+}

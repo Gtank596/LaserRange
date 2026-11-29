@@ -187,23 +187,43 @@ const ringLabels = (rx, ry) => [
   { x: rx, y: CHEST.cy },
 ];
 
+// The five ovals, from the X outwards. Each is the whole oval: a zone further out shows only where the ones
+// inside it do not cover it.
+const OVALS = { x: oval(7, 9), ten: oval(14, 18), nine: oval(26, 33), eight: oval(38, 48), seven: oval(50, 63) };
+/** A ring by itself: inside one oval and outside the next one in. */
+const band = (outer, inner) => ({ type: 'band', outer, inner });
+// The rings, for Ring hunt and Called shot. A ring is named by what it scores; the X, which scores 11, is
+// ring 11. `at` is where its number goes on the ring picker.
+const SILHOUETTE_RINGS = [
+  { value: 11, zone: 'x', name: 'the X', short: 'X', shape: OVALS.x, at: { x: 0, y: CHEST.cy } },
+  { value: 10, zone: 'ten', name: 'ring 10', short: '10', shape: band(OVALS.ten, OVALS.x), at: { x: 10.5, y: CHEST.cy } },
+  { value: 9, zone: 'nine', name: 'ring 9', short: '9', shape: band(OVALS.nine, OVALS.ten), at: { x: 20, y: CHEST.cy } },
+  { value: 8, zone: 'eight', name: 'ring 8', short: '8', shape: band(OVALS.eight, OVALS.nine), at: { x: 32, y: CHEST.cy } },
+  { value: 7, zone: 'seven', name: 'ring 7', short: '7', shape: band(OVALS.seven, OVALS.eight), at: { x: 44, y: CHEST.cy } },
+];
+
 const SILHOUETTE = {
   ...TALL_FRAME,
   id: 'silhouette',
   name: 'Silhouette',
   kind: 'zones',
-  blurb: 'A figure with scoring rings on the chest: 10 in the middle, 7 on the outer ring.',
+  blurb: 'A figure with scoring rings on the chest: 11 on the X in the middle, 7 on the outer ring.',
   marks: [0, 1, 0, 1], // top-right and bottom-left
-  maxPoints: 10,
-  rules: 'The X and the ring round it score 10, then 9, 8 and 7 going out. Anywhere else on the figure scores 5. A miss scores 0.',
+  maxPoints: 11,
+  rules: 'The X scores 11 and the ring round it 10, then 9, 8 and 7 going out. Anywhere else on the figure scores 5. A miss scores 0.',
   zones: [
-    { id: 'x', name: 'X', points: 10, role: 'spot', shapes: [oval(7, 9)], label: { x: 0, y: 16 }, labelText: 'X' },
-    { id: 'ten', name: '10 ring', points: 10, role: 'mid', shapes: [oval(14, 18)] },
-    { id: 'nine', name: '9 ring', points: 9, role: 'solid', shapes: [oval(26, 33)], label: ringLabels(20, 25.5)[0], moreLabels: ringLabels(20, 25.5).slice(1) },
-    { id: 'eight', name: '8 ring', points: 8, role: 'solid', shapes: [oval(38, 48)], label: ringLabels(32, 40.5)[0], moreLabels: ringLabels(32, 40.5).slice(1) },
-    { id: 'seven', name: '7 ring', points: 7, role: 'solid', shapes: [oval(50, 63)], label: ringLabels(44, 55.5)[0], moreLabels: ringLabels(44, 55.5).slice(1) },
+    // The X is printed as an X, as on the targets this one is modelled on; it is worth one more than the 10 ring.
+    { id: 'x', name: 'X', points: 11, role: 'spot', shapes: [OVALS.x], label: { x: 0, y: 16 }, labelText: 'X' },
+    { id: 'ten', name: '10 ring', points: 10, role: 'mid', shapes: [OVALS.ten] },
+    { id: 'nine', name: '9 ring', points: 9, role: 'solid', shapes: [OVALS.nine], label: ringLabels(20, 25.5)[0], moreLabels: ringLabels(20, 25.5).slice(1) },
+    { id: 'eight', name: '8 ring', points: 8, role: 'solid', shapes: [OVALS.eight], label: ringLabels(32, 40.5)[0], moreLabels: ringLabels(32, 40.5).slice(1) },
+    { id: 'seven', name: '7 ring', points: 7, role: 'solid', shapes: [OVALS.seven], label: ringLabels(44, 55.5)[0], moreLabels: ringLabels(44, 55.5).slice(1) },
     { id: 'figure', name: 'Rest of the figure', points: 5, role: 'solid', shapes: [FIGURE], label: { x: 0, y: -78 } },
   ],
+  rings: SILHOUETTE_RINGS,
+  callsSummary: 'the X, or ring 10, 9, 8 or 7',
+  // What Called shot can call: the X, or one of the rings (the ring itself, not what is inside it).
+  calls: SILHOUETTE_RINGS.map((ring) => ({ id: `ring-${ring.value}`, name: ring.value === 11 ? 'The X' : `Ring ${ring.value}`, shape: ring.shape })),
   decor: [],
 };
 
@@ -253,6 +273,8 @@ const DARTS = {
   zones: DART_ZONES,
   // The numbers, printed round the outside. They are not part of the board: a hit on one is a miss.
   texts: DART_NUMBERS.map((n, i) => ({ text: String(n), x: 76 * Math.sin((i * 18 * Math.PI) / 180), y: -76 * Math.cos((i * 18 * Math.PI) / 180) })),
+  // 301, the game of its own (see games/games.js).
+  games: ['countdown'],
   callsSummary: 'any number, 1 to 20, or the bull',
   // What Called shot can call: a number (any part of its slice) or the bull.
   calls: [
@@ -348,6 +370,9 @@ const middleOf = (shape) => {
   const ys = shape.points.map((point) => point[1]);
   return { x: r1((Math.min(...xs) + Math.max(...xs)) / 2), y: r1((Math.min(...ys) + Math.max(...ys)) / 2) };
 };
+const CARNIVAL_POINTS = { star: 10, bottle: 8, duck: 6, can: 4 };
+/** Everything on the stall, one at a time, for Clear the stall: each can be knocked down once. */
+const stallThings = (zone, name, shapes) => shapes.map((shape, i) => ({ id: `${zone}-${i + 1}`, name, points: CARNIVAL_POINTS[zone], shape }));
 const duckLabels = DUCK_X.map((cx) => ({ x: r1(cx - 2 * DUCK_SCALE), y: r1(SHELVES[0] - 6.5 * DUCK_SCALE) }));
 const bottleLabels = BOTTLE_X.map((cx) => ({ x: cx, y: SHELVES[1] - 14 }));
 const canLabels = CANS.map(middleOf);
@@ -368,11 +393,14 @@ const CARNIVAL = {
   maxPoints: 10,
   rules: 'The star scores 10, a bottle 8, a duck 6 and a can 4. A miss scores 0.',
   zones: [
-    { id: 'star', name: 'The star', points: 10, role: 'spot', shapes: [STAR], label: STAR_AT },
-    { id: 'bottle', name: 'A bottle', points: 8, role: 'mid', shapes: BOTTLES, label: bottleLabels[0], moreLabels: bottleLabels.slice(1) },
-    { id: 'duck', name: 'A duck', points: 6, role: 'solid', shapes: DUCKS, label: duckLabels[0], moreLabels: duckLabels.slice(1) },
-    { id: 'can', name: 'A can', points: 4, role: 'body', shapes: CANS, label: canLabels[0], moreLabels: canLabels.slice(1) },
+    { id: 'star', name: 'The star', points: CARNIVAL_POINTS.star, role: 'spot', shapes: [STAR], label: STAR_AT },
+    { id: 'bottle', name: 'A bottle', points: CARNIVAL_POINTS.bottle, role: 'mid', shapes: BOTTLES, label: bottleLabels[0], moreLabels: bottleLabels.slice(1) },
+    { id: 'duck', name: 'A duck', points: CARNIVAL_POINTS.duck, role: 'solid', shapes: DUCKS, label: duckLabels[0], moreLabels: duckLabels.slice(1) },
+    { id: 'can', name: 'A can', points: CARNIVAL_POINTS.can, role: 'body', shapes: CANS, label: canLabels[0], moreLabels: canLabels.slice(1) },
   ],
+  // Clear the stall, the game of its own (see games/games.js), and the sixteen things it is played with.
+  games: ['clear'],
+  things: [...stallThings('duck', 'Duck', DUCKS), ...stallThings('star', 'Star', [STAR]), ...stallThings('bottle', 'Bottle', BOTTLES), ...stallThings('can', 'Can', CANS)],
   callsSummary: 'a duck, a bottle, the star, or the top, left or right can',
   // What Called shot can call: each duck and bottle, the star, the can on top of the stack and the two standing alone.
   calls: [
