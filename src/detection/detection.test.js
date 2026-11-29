@@ -585,3 +585,52 @@ describe('a dot on a bright background', () => {
     expect(createFlashPipeline(W, H).scene()).toBeNull(); // before any frame
   });
 });
+
+describe('the dot as the iPhone gave it on white paper (measured 2026-11-29)', () => {
+  // From a run on the Carnival sheet that saved each hit's strongest pixel. The paper was at 194. The middle of
+  // the dot came out white, about (255, 245, 249); its edge was red, about (249, 150, 177).
+  const W = 80;
+  const H = 60;
+  const PAPER = 194;
+  const frameWith = (paint) => {
+    const frame = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) frame.set([PAPER, PAPER, PAPER, 255], i * 4);
+    paint?.((x, y, colour) => frame.set([...colour, 255], (y * W + x) * 4));
+    return frame;
+  };
+  /** A white middle 3 pixels across with a red edge one pixel wide round it. */
+  const dotFrame = frameWith((set) => {
+    for (let y = 27; y <= 33; y++) {
+      for (let x = 37; x <= 43; x++) {
+        const d = Math.max(Math.abs(x - 40), Math.abs(y - 30));
+        if (d <= 1) set(x, y, [255, 245, 249]);
+        else if (d === 2) set(x, y, [249, 150, 177]);
+      }
+    }
+  });
+  const run = (params = {}) => {
+    const pipeline = createFlashPipeline(W, H, { warmupMs: 0, ...params });
+    const hits = [];
+    const frames = [...Array(20).fill(frameWith()), ...Array(15).fill(dotFrame), ...Array(20).fill(frameWith())];
+    frames.forEach((frame, i) => {
+      const result = pipeline.process(frame, i * FRAME_MS);
+      if (result.event?.accepted) hits.push(result.event);
+    });
+    return hits;
+  };
+
+  it('is found at full strength, for as long as it is lit, in the right place', () => {
+    const [hit, ...more] = run();
+    expect(more).toHaveLength(0);
+    expect(confidenceWord(hit.confidence)).toBe('strong');
+    expect(hit.frames).toBe(15);
+    expect(Math.abs(hit.x - 40.5 / W)).toBeLessThan(0.01);
+    expect(Math.abs(hit.y - 30.5 / H)).toBeLessThan(0.01);
+  });
+
+  it('was found only by its red edge, and weakly, before a bright background was allowed for', () => {
+    const [hit] = run({ headroomShare: 1e9 });
+    // The middle of the dot is a rise in brightness of about 55 on this paper, under the 60 that was asked.
+    expect(confidenceWord(hit.confidence)).toBe('weak');
+  });
+});

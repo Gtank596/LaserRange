@@ -11,18 +11,33 @@ export const DEFAULT_DETECTION_PARAMS = Object.freeze({
   /** Minimum rise in redness (R - max(G, B), 0-255) above the background. */
   redDelta: 60,
   /**
-   * On a bright background redness has little room to rise. Redness is how far
-   * red stands above green and blue, and red stops at 255: on paper that the
-   * camera sees at 210, a dot can raise it by 45 at most, however bright the
-   * dot is, so it can never rise by redDelta. Where the background leaves less
-   * room than redDelta needs, a pixel counts when its redness rises by this
-   * share of the room it has: 60% of the way to the ceiling.
+   * On a bright background a pixel has little room to rise: every channel
+   * stops at 255. Where the background is too bright to leave room for the
+   * usual rise, a pixel counts when it rises by this share of the room it has:
+   * 60% of the way to the ceiling. The same scaling is applied to both tests,
+   * the rise in redness and the rise in brightness of a blown-out pixel.
+   *
    * Added 2026-11-29 after a run on the Carnival sheet in which hits registered
    * weakly on its mid greys, barely on its lightest grey, and not at all on its
    * white star, while flashes that landed on the black border read at full
-   * strength. UNVERIFIED: the share is a guess. No frame from that run was
-   * kept, so what a dot on white paper really looks like to the camera (how
-   * far red rises, how much green and blue rise with it) has not been measured.
+   * strength.
+   *
+   * MEASURED in the run after it (same day, same place, build d6f8365), which
+   * saved each hit's strongest pixel: the camera gives the middle of the dot
+   * as white, not red: about (255, 245, 249). Its redness is next to nothing.
+   * Red shows only at the dot's edge, about (249, 150, 177), where green and
+   * blue come out lower than the paper around it; that edge is some 70 redder
+   * than the paper. The white paper was at 194 to the camera. So on that paper
+   * the middle of the dot is a rise in brightness of about 55, under the 60
+   * (lumaDelta) asked before, and was not counted at all; only the thin edge
+   * was, at 70 against 60. With the scaling both count comfortably, and all 16
+   * things on the sheet were hit, every hit but one at full strength.
+   * So the first account here ("red has no room to rise") was wrong about
+   * which test fell short: it was mostly the brightness test, on a dot the
+   * camera had blown out to white.
+   *
+   * Still a guess: the share itself, and what happens on paper the camera
+   * sees brighter than 194. One room, one light, one distance.
    */
   headroomShare: 0.6,
   /** However little room there is, a pixel never counts for a rise smaller than this: ordinary noise stays out. A guess. */
