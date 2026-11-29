@@ -1,4 +1,4 @@
-import { smoothPoly } from './shapes.js';
+import { curvePoints, smoothPoly, strokeLinePath } from './shapes.js';
 
 // Targets scored by zones. Each is drawn on a tall sheet (the frame is
 // 184 x 244 mm), which fills a Letter or A4 page better than the square
@@ -47,29 +47,35 @@ const DEER_BODY = smoothPoly([
 const DEER_FAR_FRONT = smoothPoly([[19, 30, 1], [17, 60], [14, 86], [15, 95, 1], [7, 95, 1], [7, 86], [9, 60], [9, 30, 1]]);
 const DEER_FAR_HIND = smoothPoly([[-22, 30, 1], [-26, 52], [-32, 64], [-31, 86], [-29, 95, 1], [-37, 95, 1], [-38, 86], [-40, 64], [-34, 48], [-34, 30, 1]]);
 
+// The antlers: two curved beams with tines, each a line 3.2 mm thick. They are
+// part of the deer for scoring (a hit on one counts like the rest of the body)
+// and are drawn as dark lines over it.
+const ANTLER_WIDTH = 3.2;
+const DEER_ANTLERS = [
+  curvePoints([50, -64], [46, -80], [54, -93], [70, -96]),
+  [[49, -76], [42, -88]],
+  [[54, -88], [52, -101]],
+  [[62, -95], [64, -105]],
+  curvePoints([56, -62], [56, -76], [64, -86], [76, -87]),
+  [[59, -76], [57, -86]],
+  [[67, -85], [69, -95]],
+].map((points) => ({ type: 'stroke', points, width: ANTLER_WIDTH }));
+
 const DEER = {
   ...TALL_FRAME,
   id: 'deer',
   name: 'Deer',
   kind: 'zones',
-  blurb: 'A buck, side-on. The heart and lungs are what count.',
+  blurb: 'A buck, side-on. The heart and lungs are what count most.',
   maxPoints: 10,
   zones: [
     { id: 'heart', name: 'Heart', points: 10, role: 'top', shapes: [{ type: 'circle', cx: 22, cy: 19, r: 7 }], label: { x: 22, y: 19 } },
     { id: 'lungs', name: 'Lungs', points: 8, role: 'good', shapes: [{ type: 'ellipse', cx: 14, cy: 6, rx: 19, ry: 13 }], label: { x: 6, y: 2 } },
-    { id: 'body', name: 'Elsewhere on the deer', points: 3, role: 'body', shapes: [DEER_BODY, DEER_FAR_FRONT, DEER_FAR_HIND], label: { x: -36, y: 10 } },
+    { id: 'body', name: 'Elsewhere on the deer', points: 3, role: 'body', shapes: [DEER_BODY, DEER_FAR_FRONT, DEER_FAR_HIND, ...DEER_ANTLERS], label: { x: -36, y: 10 } },
   ],
-  // Drawn but not scored: a hit on an antler is a miss.
-  decor: [
-    'M50 -64C46 -80 54 -93 70 -96',
-    'M49 -76L42 -88',
-    'M54 -88L52 -101',
-    'M62 -95L64 -105',
-    'M56 -62C56 -76 64 -86 76 -87',
-    'M59 -76L57 -86',
-    'M67 -85L69 -95',
-  ],
-  decorNote: 'The antlers do not count.',
+  // The antlers again, as the dark lines they are drawn with (see ANTLER_WIDTH and zones.js).
+  decor: DEER_ANTLERS.map(strokeLinePath),
+  decorNote: 'The antlers count like the rest of the deer.',
 };
 
 // --- Rescue: a threat behind someone who must not be hit ---

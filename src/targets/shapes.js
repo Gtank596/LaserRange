@@ -10,6 +10,9 @@
 //   { type: 'circle', cx, cy, r }
 //   { type: 'ellipse', cx, cy, rx, ry }
 //   { type: 'poly', points: [[x, y], ...] }   a closed outline of straight edges
+//   { type: 'stroke', points: [[x, y], ...], width }   a line of some thickness with
+//       rounded ends (an antler). It is scored like any shape, but drawn as a
+//       line by whoever draws the target, so shapePath and traceShape skip it.
 
 /**
  * Turns a few hand-placed points into a smooth closed outline, as a polygon of
@@ -51,6 +54,33 @@ export function smoothClosed(points, steps = 6) {
 /** A smooth closed outline as a 'poly' shape. */
 export const smoothPoly = (points, steps) => ({ type: 'poly', points: smoothClosed(points, steps) });
 
+/** Shortest distance from a point to a line made of straight pieces. */
+function distanceToLine(points, x, y) {
+  let best = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [ax, ay] = points[i];
+    const [bx, by] = points[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSq));
+    best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+  }
+  return best;
+}
+
+/** A curve (a cubic Bezier, as an SVG "C" has it) as a line of short straight pieces. */
+export function curvePoints(p0, p1, p2, p3, steps = 12) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    const at = (k) => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k];
+    out.push([at(0), at(1)]);
+  }
+  return out;
+}
+
 function inPolygon(points, x, y) {
   let inside = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -66,13 +96,18 @@ export function shapeContains(shape, x, y) {
   if (shape.type === 'circle') return Math.hypot(x - shape.cx, y - shape.cy) <= shape.r + 1e-9;
   if (shape.type === 'ellipse') return ((x - shape.cx) / shape.rx) ** 2 + ((y - shape.cy) / shape.ry) ** 2 <= 1 + 1e-9;
   if (shape.type === 'poly') return inPolygon(shape.points, x, y);
+  if (shape.type === 'stroke') return distanceToLine(shape.points, x, y) <= shape.width / 2 + 1e-9;
   return false;
 }
 
 const n1 = (value) => Math.round(value * 10) / 10;
 
-/** The shape as an SVG path. */
+/** A 'stroke' shape as the SVG path of its centre line. */
+export const strokeLinePath = (shape) => `M${shape.points.map(([x, y]) => `${n1(x)} ${n1(y)}`).join('L')}`;
+
+/** The shape as an SVG path to fill. A 'stroke' has none (it is drawn as a line). */
 export function shapePath(shape) {
+  if (shape.type === 'stroke') return '';
   if (shape.type === 'circle' || shape.type === 'ellipse') {
     const rx = shape.type === 'circle' ? shape.r : shape.rx;
     const ry = shape.type === 'circle' ? shape.r : shape.ry;
@@ -89,6 +124,7 @@ export function shapePath(shape) {
  * @param {number} scale canvas pixels per millimetre
  */
 export function traceShape(ctx, shape, place, scale) {
+  if (shape.type === 'stroke') return;
   if (shape.type === 'circle' || shape.type === 'ellipse') {
     const [px, py] = place(shape.cx, shape.cy);
     const rx = (shape.type === 'circle' ? shape.r : shape.rx) * scale;
@@ -111,5 +147,6 @@ export function shapeBounds(shape) {
   if (shape.type === 'ellipse') return { x0: shape.cx - shape.rx, y0: shape.cy - shape.ry, x1: shape.cx + shape.rx, y1: shape.cy + shape.ry };
   const xs = shape.points.map((p) => p[0]);
   const ys = shape.points.map((p) => p[1]);
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  const pad = shape.type === 'stroke' ? shape.width / 2 : 0;
+  return { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad };
 }

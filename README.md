@@ -45,7 +45,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
-| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser. **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
+| Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser. **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
@@ -524,7 +524,7 @@ so every target can be found and lined up the same way; what differs is the fram
 | Target | Frame | Scoring |
 |---|---|---|
 | Rings | 180 mm square | Rings 10 to 1; Bullseye or Ring hunt (see Games) |
-| Deer | 184 × 244 mm, upright | Heart 10, lungs 8, elsewhere on the deer 3, a miss 0. The antlers do not count |
+| Deer | 184 × 244 mm, upright | Heart 10, lungs 8, elsewhere on the deer 3 (the antlers included), a miss 0 |
 | Rescue | 184 × 244 mm, upright | A marked spot on the threat (head, shoulder, elbow, hip) 10, the rest of the threat's head 8, the threat's arm across the friend 5, the rest of the threat's body 5, the friend −10, a miss 0 |
 | Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
 
@@ -553,8 +553,11 @@ so every target can be found and lined up the same way; what differs is the fram
   closer to that picture: two figures from the chest up, the threat behind with one arm across the friend and
   a blade at the neck, and four marked spots on the threat. The friend carries no mark to aim at. The blade is
   drawn only: a hit on it scores as whatever is under it.
-- **The deer's antlers do not count** (a hit on one is a miss). This is on purpose and is said on the scoring
-  card; Gabriel asked about it after his first deer run, where five or so hits were on the antlers.
+- **The deer's antlers count like the rest of the deer** (3 points). At first a hit on one was a miss; Gabriel
+  asked for the change on Nov 29 after his first deer run. An antler is scored as the 3.2 mm line it is drawn
+  as, so a hit in the gap between two tines is still a miss. A saved session keeps each hit's place and is
+  scored again when it is read, so that first run now reads 92 points, not 83: three of its five hits up among
+  the antlers were on one.
 - **On paper so far:** Deer only, once (next section). Rescue and Five dots have not been printed; Rescue's
   darker grey is the tone of the deer's heart, which the dot was seen on in that run. Still unknown for any
   tall sheet: whether it prints at the right size on Letter, and how good placement is near the top and bottom
@@ -571,7 +574,7 @@ Exported from History. The number of flashes fired was not given.
 - **20 flashes counted, nothing refused** (the tally of things seen and not counted is zero for every reason).
 - **The dot is seen on the grey fills:** 3 hits on the heart, 4 on the lungs, 7 elsewhere on the deer, all with
   a "strong" signal. 6 hits were misses: one far off to the lower right, and five up among the antlers, which
-  do not count.
+  did not count at the time (they do now, see above).
 - Flashes were lit for 220 to 530 ms. One at 533 ms would have been refused under the old 400 ms limit.
 - Gabriel's report was that the deer "looks great". Whether each hit was placed where the dot landed was not
   said for this run.

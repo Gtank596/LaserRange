@@ -101,8 +101,12 @@ describe('the deer', () => {
     expect(zoneId(deer, 0, 70)).toBeNull(); // between the legs
   });
 
-  it('does not count the antlers', () => {
-    expect(zoneId(deer, 70, -96)).toBeNull();
+  it('counts the antlers like the rest of the deer, to the thickness they are drawn at', () => {
+    expect(zoneAt(deer, 70, -96)).toMatchObject({ id: 'body', points: 3 }); // the tip of a beam
+    expect(zoneId(deer, 63, -100)).toBe('body'); // halfway up a tine
+    expect(zoneId(deer, 64.5, -100)).toBe('body'); // 1.3 mm off the tine's middle: still on it
+    expect(zoneId(deer, 66.5, -100)).toBeNull(); // 3.3 mm off: beside it
+    expect(zoneId(deer, 44, -96)).toBeNull(); // the gap between two tines
   });
 });
 
@@ -155,7 +159,7 @@ describe('scoring a zone target', () => {
   it('has no game to choose: it always scores by its zones', () => {
     expect(cleanGame({ id: 'ring', ring: 5 }, deer)).toEqual({ id: 'zones' });
     expect(gameLabel(null, deer)).toBe('Deer');
-    expect(gameRules(null, deer)).toBe('Heart 10, Lungs 8, Elsewhere on the deer 3. A miss scores 0. The antlers do not count.');
+    expect(gameRules(null, deer)).toBe('Heart 10, Lungs 8, Elsewhere on the deer 3. A miss scores 0. The antlers count like the rest of the deer.');
   });
 
   it('judges and describes a hit', () => {

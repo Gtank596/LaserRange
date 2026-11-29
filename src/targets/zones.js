@@ -77,6 +77,7 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
     }
   }
   for (const d of target.decor ?? []) {
+    // 3.2 mm: the thickness the deer's antlers are scored at (zoneTargets.js).
     parts.push(`<path d="${d}" fill="none" stroke="${palette.decor}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   for (const patch of target.patches ?? []) {
