@@ -46,6 +46,8 @@ import { getTarget } from '../calibration/targets.js';
  * @property {string | null} targetId
  * @property {'found' | 'saved'} [calibratedBy]  how a scored session was lined up: target found by the app, or corners placed by hand
  * @property {number} [printScale]  how big the sheet printed: 0.95 when its 50 mm bar measured 47.5 mm. Absent means 1
+ * @property {'usual' | 'chosen'} [printScaleBy]  whether that is the size the app assumes (the bar at 1 7/8 in) or one
+ *                                 chosen on the print screen. Absent before 2026-11-29: then it was entered, or 1
  * @property {{ id: string, ring?: number }} [game]  the game and how it was set (scored sessions; absent means Bullseye)
  * @property {{ redDelta: number, dotLimit: string }} settings
  * @property {number} [sheetsInView]  how many sheets were in the picture when the session lined up, when more than one

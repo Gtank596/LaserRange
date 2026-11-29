@@ -33,7 +33,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Flash detection: red-spot finder, one hit per flash placed where the dot first appeared, rejection of lighting changes, movement and lingering red objects | Built; 38 deterministic unit tests on synthetic frames |
 | Detection lab: runs detection on the test pattern and scores it against the flashes it drew; can also watch the rear camera | Built; run on an iPhone on the test pattern, on a still camera scene and on the LED test light (see "Measured so far"). **LED flashes: 30 of 30 at 100 ms; 20 of 20 at each of 50, 30, 20, 10 and 5 ms; 19 of 20 at 2 ms; no false hits. One run each. A laser is untested** |
 | LED test light (Arduino): 30 flashes of 100 ms, one per second; a sweep of shorter flashes | Built by hand; sketches in `hardware/`. Both have been run against the phone |
-| Printable target: 180 mm square with a 5 mm black border (added Nov 28 so the app can find it; earlier prints have only a thin line and must be reprinted), 10 rings, an unlabelled 50 mm check bar inside the square; the measured length of the bar can be entered so millimetre figures are right at any print size | Built. The first print (Nov 27, the earlier 190 x 210 mm sheet) came out at 95%: the bar measured 47.5 mm. The sheet was then cut down to 183 x 183 mm, and the second print's bar measured 1 15/16 in (49.2 mm, 98.4%) on a ruler marked in sixteenths. On that ruler 50 mm falls halfway between the 1 15/16 and 2 inch marks, so this is between about 97% and 100%. The measurement can be entered in millimetres or inches, of the bar or of one side of the square. **A measurement of the square's side, which would settle it, has not been taken** |
+| Printable target: 180 mm square with a 5 mm black border (added Nov 28 so the app can find it; earlier prints have only a thin line and must be reprinted), 10 rings, an unlabelled 50 mm check bar inside the square; the measured length of the bar can be entered so millimetre figures are right at any print size | Built. The first print (Nov 27, the earlier 190 x 210 mm sheet) came out at 95%: the bar measured 47.5 mm. The sheet was then cut down to 183 x 183 mm, and the second print's bar measured 1 15/16 in (49.2 mm, 98.4%) on a ruler marked in sixteenths. On that ruler 50 mm falls halfway between the 1 15/16 and 2 inch marks, so this is between about 97% and 100%. Since then (Nov 29) Gabriel has measured the bar on every sheet he has printed on plain Letter paper, the first of the current sheets included, measured again: 1 7/8 in each time (47.6 mm, 95.2%). The app now takes the bar as that unless another length is chosen on the print screen, under "Print size". **One printer and one kind of paper: an assumption for any other. The 1 15/16 in reading above was superseded by his re-measurement, not explained** |
 | Calibration: the app finds the printed square by its black border and places four markers on its corners; the markers can also be dragged, with a magnifier and keyboard nudging; rings are drawn over the picture to confirm the fit; saved on the device | Built. Finding the square: 18 unit tests on drawn pictures of the sheet (angled, noisy, unevenly lit, on light and dark walls, and things that must not be mistaken for it), corners within 1.5 pixels; on the app's test pattern it places the markers exactly. On the iPhone with the printed sheet it was reported to calibrate correctly at the first try (Nov 28; one sheet, one setup, distance and lighting not recorded). **Placing corners by hand has not been tried on a phone** |
 | Perspective correction and ring scoring | Built; 19 unit tests with known points seen at an angle. In the lab on the calibrated test pattern, 8 of 8 hits got the expected ring, positions within 0.05% of the ring radius |
 | Detection limited to the calibrated target area | Built and unit tested |
@@ -976,6 +976,14 @@ score, and distances can later be given in millimetres.
   measured 1 15/16 in (49.2 mm) on a sixteenth-inch ruler: closer, and within that ruler's reach of full size,
   but not shown to be exactly 100%. Measuring a side of the square (7 3/32 in at full size) would be about three
   and a half times finer. Even at 98.4% a 40 mm group would be off by well under a millimetre.
+  **Nov 29:** Gabriel reported the bar at 1 7/8 in on all his prints on plain printer paper, and at 1 7/8 in on
+  the original when he measured it again. So the app now takes 1 7/8 in (47.6 mm, 95.2%) as the usual print
+  size without asking, and the print screen was cut down to choosing a sheet and printing it. The choice of
+  another bar length is still there, under "Print size", as a list in sixteenths of an inch; typing a
+  measurement, and measuring a side of the frame, were taken out. A session saves which it used (`printScaleBy`:
+  `usual` or `chosen`). What is assumed: that a sheet printed elsewhere comes out the same size. A sheet printed
+  at true full size would have its group sizes understated by about 5% until the length is changed. Scores are
+  not affected either way.
 - **Detection settings.** Chosen against synthetic frames, plus one recording of an LED. The true size and
   brightness of a laser dot on paper are unmeasured, so the 1% dot size limit is a guess. The limit is 1% of the whole picture
   whether or not a target is in use (see "A found target and the LED").
@@ -1063,8 +1071,9 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 - **Accuracy**: points scored / points possible for the hits that were detected, under the session's game. It
   cannot account for shots the camera never saw.
 - **Group size**: the widest distance between any two hits, in millimetres, taken from the target's printed size.
-  It is right if the sheet printed at 100%, or if the check bar's measured length was entered on the print screen
-  before the session (each scored session keeps the print scale it was run with).
+  It is right if the sheet's bar is the length the app takes it to be: 1 7/8 in unless another was chosen on
+  the print screen before the session (each scored session keeps the print scale it was run with, and whether
+  that was the usual one or a chosen one).
 - **Not scored**: a session run without a calibration. Hits are counted and their place in the picture is kept;
   no score, accuracy or group size is given.
 - **Simulated**: a session run on the test pattern. It is saved and labeled as simulated wherever it appears.

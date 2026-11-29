@@ -1,4 +1,4 @@
-import { CHECK_BAR_MM, safePrintScale } from '../calibration/printScale.js';
+import { CHECK_BAR_MM, inchFraction, safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
 import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
@@ -157,12 +157,12 @@ function callMissesText(summary, target) {
   return parts.join(' · ') || 'none';
 }
 
-/** What the millimetre figure rests on: an entered bar measurement, or the assumption of a full-size print. */
+/** What the millimetre figure rests on: the bar's usual printed length, one chosen on the print screen, or a full-size print. */
 function groupBasis(session) {
   const scale = safePrintScale(session.printScale);
-  return scale === 1
-    ? 'if the target was printed at full size'
-    : `using the sheet’s check bar measured at ${Math.round(scale * CHECK_BAR_MM * 10) / 10} mm`;
+  const barMm = Math.round(scale * CHECK_BAR_MM * 10) / 10;
+  if (session.printScaleBy === 'usual') return `taking the sheet’s bar as ${inchFraction(barMm)} in, its usual printed length`;
+  return scale === 1 ? 'if the target was printed at full size' : `with the sheet’s bar set to ${barMm} mm`;
 }
 
 /** With two players: who won, and how each of them did. */

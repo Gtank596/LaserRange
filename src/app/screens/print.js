@@ -1,49 +1,19 @@
-import {
-  barMmFromMeasurement,
-  CHECK_BAR_MM,
-  clearBarMm,
-  loadBarEntry,
-  loadBarMm,
-  MM_PER_INCH,
-  saveBarMm,
-} from '../../calibration/printScale.js';
+import { barChoices, barIsUsual, CHECK_BAR_MM, clearBarMm, inchFraction, loadBarMm, saveBarMm, USUAL_BAR_MM } from '../../calibration/printScale.js';
 import { getTarget, loadTargetId, printableTargetSvg, saveTargetId, sheetSizeMm, TARGETS } from '../../calibration/targets.js';
 import { icons } from '../../ui/icons.js';
 import { appState } from '../state.js';
 
-// Printing the target, and telling the app how big it actually came out.
+// Printing a target.
 //
-// UNVERIFIED ASSUMPTION: that a browser prints the sheet at 100%. The first
-// real print came out at 95% (the 50 mm bar measured 47.5 mm). Printers and
-// print dialogs shrink pages in ways a web page cannot see or prevent, so the
-// sheet carries a bar to measure and this screen takes the measurement, from a
-// millimetre or an inch ruler, of the bar or of one side of the square.
-
-/** 49.2125 -> "1 15/16": the nearest thirty-second, the way an inch ruler is read. */
-function inchFraction(mm) {
-  const parts = Math.round((mm / MM_PER_INCH) * 32);
-  const whole = Math.floor(parts / 32);
-  let top = parts % 32;
-  let bottom = 32;
-  while (top && top % 2 === 0) {
-    top /= 2;
-    bottom /= 2;
-  }
-  return [whole || '', top ? `${top}/${bottom}` : ''].filter(Boolean).join(' ') || '0';
-}
+// The page is kept short: choose the sheet, print it, put it up. How big the
+// sheet came out only matters for sizes in millimetres, and the app takes the
+// usual size for that (the bar at 1 7/8 in: see calibration/printScale.js).
+// Choosing another size is under "Print size", closed until it is wanted.
 
 export function printScreen(root) {
   const target = getTarget(loadTargetId());
   const sheet = sheetSizeMm(target);
-  const square = target.kind === 'rings';
-  /** The frame's width in words: the ring target's frame is a square, so any side will do. */
-  const widthName = square ? 'one side of the square' : 'the width of the frame, side to side';
-  /** What can be measured, and its length when the sheet is printed at 100%. */
-  const FEATURES = {
-    bar: { name: 'the bar', fullSizeMm: CHECK_BAR_MM, inchExample: '1 15/16 or 1.94' },
-    square: { name: widthName, fullSizeMm: target.widthMm, inchExample: `${inchFraction(target.widthMm)} or ${(target.widthMm / MM_PER_INCH).toFixed(2)}` },
-  };
-  const usesInches = typeof navigator !== 'undefined' && navigator.language === 'en-US';
+  const marked = target.marks.includes(1);
 
   root.innerHTML = `
     <main class="screen print-screen">
@@ -56,121 +26,42 @@ export function printScreen(root) {
             .map((item) => `<option value="${item.id}"${item.id === target.id ? ' selected' : ''}>${item.name}</option>`)
             .join('')}</select>
         </div>
-        <p class="lede">${target.name}: ${square ? `a ${target.widthMm} mm square with a bold black border and ${target.ringCount} rings` : `a frame ${target.widthMm} mm wide and ${target.heightMm} mm tall with a bold black border. ${target.blurb}`} It fits on Letter or A4 paper, upright. The app finds the target by its border${target.marks.includes(1) ? ', and tells this sheet from the others by the black squares in two of its corners, so several sheets can stay on the wall at once. A sheet printed before the squares were added has to be printed again for that' : ''}. The target chosen here is also the one a session looks for.</p>
+        <p class="lede">${target.blurb} Fits Letter or A4 paper, upright.</p>
         <ol class="steps">
-          <li>Press Print. In the print window choose <strong>100%</strong> or <strong>Actual size</strong>, and turn off anything called “Fit to page”, “Shrink to fit” or “Fit to printable area”.</li>
-          <li>Measure the printed sheet with a ruler: ${widthName}, from outer edge to outer edge of the black border (${target.widthMm} mm, ${inchFraction(target.widthMm)} in at full size), or the short line with end marks in its bottom-left corner, called the bar here (${CHECK_BAR_MM} mm, ${inchFraction(CHECK_BAR_MM)} in).</li>
-          <li>Enter what you measured below. The target works at any size: ring scores do not depend on it.</li>
-          <li>Mount the sheet flat, and leave the white paper around the border showing: do not trim it off. A curled or creased sheet bends the square and shifts where hits are placed.</li>
+          <li>Press Print, on plain white paper.</li>
+          <li>Put the sheet up flat, and leave the white paper round the black border on: the app finds the target by that border.</li>
+          ${marked ? '<li>Other sheets can share the wall. The app tells them apart by the black squares in their corners.</li>' : ''}
         </ol>
         <button class="btn btn--primary btn--block" id="print-button" type="button">Print</button>
-        <p class="fine-print">Printing is usually easiest from a computer: open this same page there.</p>
+        <p class="fine-print">Easiest from a computer: open this page there. The target chosen here is also the one a session looks for.</p>
 
-        <section class="card" aria-labelledby="bar-title">
-          <div class="card__head"><h2 class="card__title" id="bar-title">What the print measures</h2></div>
-          <p class="banner" id="bar-status" role="status" aria-live="polite"></p>
-          <div class="controls" style="margin-top:12px">
-            <div class="field">
-              <label for="bar-of">What you measured</label>
-              <select id="bar-of">
-                <option value="square">${square ? 'Side of square' : 'Width of frame'}</option>
-                <option value="bar">The bar</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="bar-unit">Ruler</label>
-              <select id="bar-unit">
-                <option value="mm">Millimetres</option>
-                <option value="in">Inches</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="bar-length">Length</label>
-              <input id="bar-length" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            </div>
-            <div class="field">
-              <span class="field__label">&nbsp;</span>
-              <button class="btn btn--secondary" id="bar-save" type="button">Save</button>
-            </div>
+        <details class="card" id="print-size">
+          <summary id="print-size-summary"></summary>
+          <p class="fine-print" style="margin-top:12px">The short line in the bottom-left corner of the sheet is the bar. On plain printer paper it comes out 1 7/8 in long, and the app takes it as that. If yours measures something else, choose it here. Scores never depend on it; only sizes in millimetres do (a session’s group size).</p>
+          <div class="field" style="margin-top:12px">
+            <label for="bar-length">The bar measures</label>
+            <select id="bar-length"></select>
           </div>
-          <p class="fine-print" id="bar-hint" style="margin-top:8px"></p>
-          <button class="link-button" id="bar-clear" type="button" style="margin-top:8px" hidden>Clear the measurement</button>
-          <p class="fine-print" style="margin-top:12px">The ${square ? 'side of the square' : 'width of the frame'} gives the closer check: it is longer, so a small misreading of the ruler matters less. Only sizes in millimetres use this (the group size of a session). It applies to sessions you run from now on, on this device. Sessions already saved keep the size they were run with.</p>
-        </section>
+          <p class="fine-print" id="bar-status" role="status" aria-live="polite" style="margin-top:8px"></p>
+        </details>
       </div>
       <div class="sheet" style="--sheet-w:${sheet.width}mm;--sheet-h:${sheet.height}mm">${printableTargetSvg(target)}</div>
     </main>`;
 
   const $ = (selector) => root.querySelector(selector);
-  const input = /** @type {HTMLInputElement} */ ($('#bar-length'));
-  const ofSelect = /** @type {HTMLSelectElement} */ ($('#bar-of'));
-  const unitSelect = /** @type {HTMLSelectElement} */ ($('#bar-unit'));
-  const statusEl = $('#bar-status');
+  const select = /** @type {HTMLSelectElement} */ ($('#bar-length'));
 
-  function say(kind, title, detail) {
-    statusEl.className = `banner${kind === 'ok' ? ' banner--ok' : kind === 'error' ? ' banner--error' : ''}`;
-    statusEl.innerHTML = `${kind === 'ok' ? icons.check : kind === 'error' ? icons.alert : icons.info}<span><strong></strong> <span></span></span>`;
-    statusEl.querySelector('strong').textContent = title;
-    statusEl.querySelector('span span').textContent = detail;
-  }
-
-  /** The full-size length of what is being measured, in the chosen ruler's words. */
-  function fullSizeText() {
-    const mm = FEATURES[ofSelect.value].fullSizeMm;
-    return unitSelect.value === 'in' ? `${inchFraction(mm)} in` : `${mm} mm`;
-  }
-
-  function showHint() {
-    const inches = unitSelect.value === 'in';
-    input.placeholder = inches ? inchFraction(FEATURES[ofSelect.value].fullSizeMm) : String(FEATURES[ofSelect.value].fullSizeMm);
-    input.inputMode = inches ? 'text' : 'decimal';
-    $('#bar-hint').textContent = `At full size ${FEATURES[ofSelect.value].name} is ${fullSizeText()}.${inches ? ` Fractions are fine: write ${FEATURES[ofSelect.value].inchExample}.` : ''}`;
-  }
-
-  function showSaved() {
-    const barMm = loadBarMm();
-    const entry = loadBarEntry();
-    $('#bar-clear').hidden = barMm === null;
-    if (barMm === null) {
-      ofSelect.value = 'square';
-      unitSelect.value = usesInches ? 'in' : 'mm';
-      input.value = '';
-      say('info', 'No measurement entered.', 'Sizes in millimetres assume the sheet printed at full size.');
-      showHint();
-      return;
-    }
-    ofSelect.value = entry?.of ?? 'bar';
-    unitSelect.value = entry?.unit ?? 'mm';
-    input.value = entry?.text ?? String(barMm);
+  /** Shows the length the bar is taken to be, in the list and in the line that opens it. */
+  function showSize(note = '') {
+    const barMm = loadBarMm() ?? USUAL_BAR_MM;
+    const choices = barChoices();
+    // A length saved before this list existed (typed in millimetres) is kept, and offered as itself.
+    if (!choices.some((choice) => choice.mm === barMm)) choices.push({ mm: barMm, label: `${barMm} mm, entered earlier`, usual: false });
+    choices.sort((a, b) => a.mm - b.mm);
+    select.innerHTML = choices.map((choice) => `<option value="${choice.mm}"${choice.mm === barMm ? ' selected' : ''}>${choice.label}</option>`).join('');
+    $('#print-size-summary').textContent = `Print size: the bar at ${barMm === CHECK_BAR_MM ? '50 mm' : `${inchFraction(barMm)} in`}${barIsUsual() ? '' : ', as chosen'}`;
     const percent = Math.round((barMm / CHECK_BAR_MM) * 1000) / 10;
-    const squareMm = Math.round((target.widthMm * barMm) / CHECK_BAR_MM);
-    say(
-      'ok',
-      'Measurement saved.',
-      barMm === CHECK_BAR_MM
-        ? 'The sheet printed at full size.'
-        : `The sheet printed at ${percent}% of full size: the bar is ${barMm} mm and the ${square ? 'square' : 'frame'} about ${squareMm} mm${square ? '' : ' wide'}. Sizes in millimetres are corrected for this.`,
-    );
-    showHint();
-  }
-
-  function save() {
-    const unit = unitSelect.value === 'in' ? 'in' : 'mm';
-    const of = ofSelect.value === 'square' ? 'square' : 'bar';
-    const barMm = barMmFromMeasurement(input.value, { unit, fullSizeMm: FEATURES[of].fullSizeMm });
-    if (barMm === null) {
-      say(
-        'error',
-        'That is not a length the app can use.',
-        `At full size ${FEATURES[of].name} is ${fullSizeText()}, and a print is usually within a few percent of that. Check the number, and that “What you measured” and “Ruler” match what you did.`,
-      );
-      return;
-    }
-    if (!saveBarMm(barMm, undefined, new Date(), { text: input.value.trim(), unit, of })) {
-      say('error', 'The measurement could not be saved.', 'This browser refused to store it. Private browsing can cause this.');
-      return;
-    }
-    showSaved();
+    $('#bar-status').textContent = `${note}That is a sheet at ${percent}% of full size. It applies to sessions run from now on, on this device.`;
   }
 
   $('#print-button').addEventListener('click', () => window.print());
@@ -180,15 +71,18 @@ export function printScreen(root) {
     appState.sessionOptions.targetId = event.target.value;
     printScreen(root);
   });
-  $('#bar-save').addEventListener('click', save);
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') save();
+  select.addEventListener('change', () => {
+    const barMm = Number(select.value);
+    // The usual length is the app's own: choosing it just forgets any other.
+    if (barMm === USUAL_BAR_MM) {
+      clearBarMm();
+      showSize('Back to the usual. ');
+    } else if (saveBarMm(barMm)) {
+      showSize('Saved. ');
+    } else {
+      showSize('This browser would not store it (private browsing can cause this), so the usual size is still in use. ');
+    }
+    select.focus();
   });
-  ofSelect.addEventListener('change', showHint);
-  unitSelect.addEventListener('change', showHint);
-  $('#bar-clear').addEventListener('click', () => {
-    clearBarMm();
-    showSaved();
-  });
-  showSaved();
+  showSize();
 }

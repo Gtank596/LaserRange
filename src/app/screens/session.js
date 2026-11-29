@@ -1,6 +1,6 @@
 import { buildRoiMask, createMapper } from '../../calibration/calibration.js';
 import { findTargetFrames, readCornerMarks } from '../../calibration/findSquare.js';
-import { loadPrintScale } from '../../calibration/printScale.js';
+import { barIsUsual, loadPrintScale } from '../../calibration/printScale.js';
 import { calibrationFits } from '../../calibration/store.js';
 import { createTargetLock } from '../../calibration/targetLock.js';
 import { getTarget, markOptions, nearestShape, pickSheet, saveTargetId } from '../../calibration/targets.js';
@@ -633,8 +633,10 @@ export function sessionScreen(root) {
       // Two players: their names and how they take turns, and whose turn it is (games/match.js). Null with one.
       players,
       match,
-      // How big the sheet printed, from the bar measurement entered on the print screen (1 if none).
+      // How big the sheet printed, from the length the bar is taken to be (calibration/printScale.js).
       printScale: scored ? loadPrintScale() : 1,
+      // Whether that is the usual print size the app assumes, or one chosen on the print screen.
+      printScaleBy: scored ? (barIsUsual() ? 'usual' : 'chosen') : null,
       hits: [],
       startedAt: new Date(),
       // Starts at the first analysed frame and stands still while paused. Hit
@@ -1043,7 +1045,7 @@ export function sessionScreen(root) {
       simulated: session.source === 'synthetic',
       scored: session.scored,
       targetId: session.calibration?.targetId ?? null,
-      ...(session.scored ? { printScale: session.printScale, calibratedBy: session.calibratedBy, game: session.game } : {}),
+      ...(session.scored ? { printScale: session.printScale, printScaleBy: session.printScaleBy, calibratedBy: session.calibratedBy, game: session.game } : {}),
       // Two players: their names and how they took turns. Each hit says whose it was (`player`).
       ...(session.players ? { players: matchSetup(session.players) } : {}),
       settings: session.settings,

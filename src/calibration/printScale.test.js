@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupSizeMm, summarizeSession } from '../sessions/metrics.js';
-import {
-  barMmFromMeasurement,
-  clearBarMm,
-  loadBarEntry,
-  loadBarMm,
-  loadPrintScale,
-  parseBarMm,
-  parseLength,
-  printScaleFromBar,
-  safePrintScale,
-  saveBarMm,
-} from './printScale.js';
+import { barChoices, barIsUsual, clearBarMm, inchFraction, loadBarMm, loadPrintScale, parseBarMm, printScaleFromBar, safePrintScale, saveBarMm, USUAL_BAR_MM } from './printScale.js';
 import { getTarget } from './targets.js';
 
 function fakeStorage() {
@@ -40,50 +29,6 @@ describe('parseBarMm', () => {
   });
 });
 
-describe('parseLength', () => {
-  it('reads decimals with a point or a comma, with or without a unit', () => {
-    expect(parseLength('49.2')).toBe(49.2);
-    expect(parseLength('49,2 mm')).toBe(49.2);
-    expect(parseLength('1.94 in')).toBe(1.94);
-    expect(parseLength('.5')).toBe(0.5);
-  });
-
-  it('reads inch fractions the way they are written off a ruler', () => {
-    expect(parseLength('1 15/16')).toBeCloseTo(1.9375, 10);
-    expect(parseLength('1-15/16"')).toBeCloseTo(1.9375, 10);
-    expect(parseLength('7 1/16 inches')).toBeCloseTo(7.0625, 10);
-    expect(parseLength('15/16')).toBeCloseTo(0.9375, 10);
-  });
-
-  it('refuses what is not a length', () => {
-    for (const bad of ['', 'abc', '1/0', '1 2', '-3', '1.2.3', null, undefined]) expect(parseLength(bad)).toBeNull();
-  });
-});
-
-describe('barMmFromMeasurement', () => {
-  it('takes the bar in millimetres as it is', () => {
-    expect(barMmFromMeasurement('47.5')).toBe(47.5);
-  });
-
-  it('converts the bar measured in inches', () => {
-    // 1 15/16 in = 49.2 mm
-    expect(barMmFromMeasurement('1 15/16', { unit: 'in' })).toBe(49.2);
-  });
-
-  it('scales a measurement of the 180 mm square down to the 50 mm bar', () => {
-    expect(barMmFromMeasurement('180', { fullSizeMm: 180 })).toBe(50);
-    expect(barMmFromMeasurement('171', { fullSizeMm: 180 })).toBe(47.5);
-    // 7 1/16 in = 179.4 mm, which is 99.7% of 180
-    expect(barMmFromMeasurement('7 1/16', { unit: 'in', fullSizeMm: 180 })).toBe(49.8);
-  });
-
-  it('refuses a length that cannot be this sheet, such as inches entered as millimetres', () => {
-    expect(barMmFromMeasurement('1 15/16')).toBeNull();
-    expect(barMmFromMeasurement('49.2', { unit: 'in' })).toBeNull();
-    expect(barMmFromMeasurement('abc', { unit: 'in' })).toBeNull();
-  });
-});
-
 describe('print scale', () => {
   it('is the measured bar over 50 mm', () => {
     expect(printScaleFromBar(47.5)).toBeCloseTo(0.95, 10);
@@ -102,11 +47,37 @@ describe('print scale', () => {
   });
 });
 
-describe('the saved bar measurement', () => {
-  it('is absent on a fresh device, so the scale is 1', () => {
+describe('the lengths the bar can be set to', () => {
+  it('reads millimetres as an inch ruler would, to the nearest sixteenth', () => {
+    expect(inchFraction(47.625)).toBe('1 7/8');
+    expect(inchFraction(49.2125)).toBe('1 15/16');
+    expect(inchFraction(50.8)).toBe('2');
+    expect(inchFraction(12.7)).toBe('1/2');
+  });
+
+  it('are the sixteenths from 1 5/8 to 2 1/8 in, and full size, shortest first', () => {
+    const choices = barChoices();
+    expect(choices.map((choice) => choice.mm)).toEqual([41.3, 42.9, 44.4, 46, 47.6, 49.2, 50, 50.8, 52.4, 54]);
+    expect(choices.find((choice) => choice.usual)).toMatchObject({ mm: USUAL_BAR_MM, label: '1 7/8 in (47.6 mm), the usual' });
+    expect(choices.find((choice) => choice.mm === 50).label).toBe('50 mm, full size (just under 2 in)');
+    // Every one can be saved.
+    for (const choice of choices) expect(parseBarMm(choice.mm)).toBe(choice.mm);
+  });
+});
+
+describe('the length chosen for the bar', () => {
+  it('is absent on a fresh device, so the bar is taken as its usual 1 7/8 in: 95.2% of full size', () => {
     const storage = fakeStorage();
     expect(loadBarMm(storage)).toBeNull();
-    expect(loadPrintScale(storage)).toBe(1);
+    expect(USUAL_BAR_MM).toBe(47.6);
+    expect(loadPrintScale(storage)).toBe(0.952);
+    expect(loadPrintScale(null)).toBe(0.952);
+    expect(barIsUsual(storage)).toBe(true);
+    // 1 7/8 in entered by hand before it was the usual: still the usual.
+    saveBarMm(47.6, storage);
+    expect(barIsUsual(storage)).toBe(true);
+    saveBarMm(50, storage);
+    expect(barIsUsual(storage)).toBe(false);
   });
 
   it('is saved, read back and cleared', () => {
@@ -114,18 +85,11 @@ describe('the saved bar measurement', () => {
     expect(saveBarMm('47.5', storage)).toBe(true);
     expect(loadBarMm(storage)).toBe(47.5);
     expect(loadPrintScale(storage)).toBeCloseTo(0.95, 10);
+    expect(saveBarMm(50, storage)).toBe(true);
+    expect(loadPrintScale(storage)).toBe(1);
     clearBarMm(storage);
     expect(loadBarMm(storage)).toBeNull();
-  });
-
-  it('keeps what was typed, for showing it back', () => {
-    const storage = fakeStorage();
-    expect(loadBarEntry(storage)).toBeNull();
-    saveBarMm(49.2, storage, new Date(), { text: '1 15/16', unit: 'in', of: 'bar' });
-    expect(loadBarMm(storage)).toBe(49.2);
-    expect(loadBarEntry(storage)).toEqual({ text: '1 15/16', unit: 'in', of: 'bar' });
-    saveBarMm(47.5, storage);
-    expect(loadBarEntry(storage)).toBeNull();
+    expect(loadPrintScale(storage)).toBe(0.952);
   });
 
   it('does not save an unusable measurement', () => {
