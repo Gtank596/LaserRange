@@ -52,7 +52,10 @@ export function createSyntheticSource({
   const target = getTarget(targetId);
   // Every sheet drawn: just the one, or all of them in a row with gaps between.
   const GAP_MM = 20;
-  const drawn = wall ? Object.values(TARGETS) : [target];
+  // On the wall: the chosen sheet and up to three others, in the targets' own order.
+  const all = Object.values(TARGETS);
+  const others3 = all.filter((item) => item.id !== target.id).slice(0, 3);
+  const drawn = wall ? all.filter((item) => item.id === target.id || others3.includes(item)) : [target];
   const rowMm = drawn.reduce((sum, item) => sum + item.widthMm, 0) + GAP_MM * (drawn.length + 1);
   const scale = wall
     ? Math.min((width * 0.98) / rowMm, (height * 0.9) / Math.max(...drawn.map((item) => item.heightMm)))

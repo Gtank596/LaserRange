@@ -82,7 +82,10 @@ describe('targets made of zones', () => {
   it('print each zone’s points inside that zone', () => {
     for (const target of zoneTargets) {
       for (const zone of target.zones) {
-        expect(zoneId(target, zone.label.x, zone.label.y), `${target.id} ${zone.id}`).toBe(zone.id);
+        // Not every zone carries a number: a dartboard's eighty pieces do not.
+        for (const at of zone.label ? [zone.label, ...(zone.moreLabels ?? [])] : []) {
+          expect(zoneId(target, at.x, at.y), `${target.id} ${zone.id}`).toBe(zone.id);
+        }
       }
     }
   });
@@ -321,5 +324,125 @@ describe('finding the same sheet twice', () => {
     expect(lock.offer({ found: true, corners, key: 'deer' }).locked).toBe(false);
     expect(lock.offer({ found: true, corners, key: 'rescue' }).locked).toBe(false);
     expect(lock.offer({ found: true, corners, key: 'rescue' }).locked).toBe(true);
+  });
+});
+
+describe('a slice of a ring', () => {
+  const top = { type: 'sector', cx: 0, cy: 0, r0: 10, r1: 20, a0: -9, a1: 9 };
+  const right = { type: 'sector', cx: 0, cy: 0, r0: 10, r1: 20, a0: 81, a1: 99 };
+
+  it('holds points between its two distances and its two angles, measured clockwise from straight up', () => {
+    expect(shapeContains(top, 0, -15)).toBe(true); // straight up
+    expect(shapeContains(top, 2, -15)).toBe(true); // a little clockwise
+    expect(shapeContains(top, -2, -15)).toBe(true); // a little the other way: its angles start below zero
+    expect(shapeContains(top, 0, -5)).toBe(false); // too near the middle
+    expect(shapeContains(top, 0, -25)).toBe(false); // too far out
+    expect(shapeContains(top, 15, 0)).toBe(false); // to the right
+    expect(shapeContains(right, 15, 0)).toBe(true);
+    expect(shapeContains(right, 0, 15)).toBe(false); // straight down
+  });
+});
+
+describe('the silhouette', () => {
+  const figure = getTarget('silhouette');
+  it('scores 10 in the middle and one less for each ring out, then 5 on the rest of the figure', () => {
+    expect(zoneAt(figure, 0, 16)).toMatchObject({ id: 'x', points: 10 });
+    expect(zoneAt(figure, 10, 16)).toMatchObject({ id: 'ten', points: 10 });
+    expect(zoneAt(figure, 20, 16)).toMatchObject({ id: 'nine', points: 9 });
+    expect(zoneAt(figure, 32, 16)).toMatchObject({ id: 'eight', points: 8 });
+    expect(zoneAt(figure, 44, 16)).toMatchObject({ id: 'seven', points: 7 });
+    expect(zoneAt(figure, 56, 16)).toMatchObject({ id: 'figure', points: 5 });
+    expect(zoneAt(figure, 0, -78)).toMatchObject({ id: 'figure', points: 5 }); // the head
+    expect(zoneId(figure, 40, -80)).toBeNull(); // beside the head
+  });
+
+  it('is the same on both sides', () => {
+    for (const [x, y] of [[30, -40], [58, 0], [61, 80], [15, -70], [50, -44]]) {
+      expect(zoneId(figure, -x, y)).toBe(zoneId(figure, x, y));
+    }
+  });
+
+  it('keeps every ring wholly on the figure', () => {
+    const outer = figure.zones.find((zone) => zone.id === 'seven').shapes[0];
+    for (let k = 0; k < 48; k++) {
+      const angle = (k / 48) * Math.PI * 2;
+      const x = outer.cx + Math.cos(angle) * (outer.rx + 1);
+      const y = outer.cy + Math.sin(angle) * (outer.ry + 1);
+      expect(zoneId(figure, x, y), `just outside the 7 ring at ${x.toFixed(0)}, ${y.toFixed(0)}`).toBe('figure');
+    }
+  });
+});
+
+describe('the dartboard', () => {
+  const darts = getTarget('darts');
+  /** A point at a distance from the middle, at a number's place on the board (0 is the top, going clockwise). */
+  const at = (place, r) => [r * Math.sin((place * 18 * Math.PI) / 180), -r * Math.cos((place * 18 * Math.PI) / 180)];
+
+  it('has 20 at the top and the numbers in a real board’s order', () => {
+    expect(zoneAt(darts, ...at(0, 25)).name).toBe('Single 20');
+    expect(zoneAt(darts, ...at(1, 25)).name).toBe('Single 1');
+    expect(zoneAt(darts, ...at(5, 25)).name).toBe('Single 6'); // to the right
+    expect(zoneAt(darts, ...at(10, 25)).name).toBe('Single 3'); // at the bottom
+    expect(zoneAt(darts, ...at(15, 25)).name).toBe('Single 11'); // to the left
+    expect(zoneAt(darts, ...at(19, 25)).name).toBe('Single 5');
+  });
+
+  it('doubles on the outer ring, trebles on the inner one, and scores the bull 50 and the ring round it 25', () => {
+    expect(zoneAt(darts, ...at(0, 66))).toMatchObject({ name: 'Double 20', points: 40 });
+    expect(zoneAt(darts, ...at(0, 41))).toMatchObject({ name: 'Treble 20', points: 60 });
+    expect(zoneAt(darts, ...at(0, 55))).toMatchObject({ name: 'Single 20', points: 20 }); // between the rings
+    expect(zoneAt(darts, ...at(9, 41))).toMatchObject({ name: 'Treble 17', points: 51 });
+    expect(zoneAt(darts, 0, 0)).toMatchObject({ name: 'Bull', points: 50 });
+    expect(zoneAt(darts, 8, 0)).toMatchObject({ name: 'Outer bull', points: 25 });
+    expect(zoneId(darts, ...at(0, 72))).toBeNull(); // off the board
+    expect(zoneId(darts, ...at(0, 76))).toBeNull(); // on a printed number: a miss
+  });
+
+  it('covers the whole board with no gaps between slices', () => {
+    for (let k = 0; k < 360; k += 3) {
+      for (const r of [3, 8, 20, 41, 55, 66]) {
+        const x = r * Math.sin((k * Math.PI) / 180);
+        const y = -r * Math.cos((k * Math.PI) / 180);
+        expect(zoneId(darts, x, y), `at ${k} degrees, ${r} mm out`).not.toBeNull();
+      }
+    }
+  });
+
+  it('states its rules in a sentence and its scoring card in five lines, not sixty-two', () => {
+    expect(darts.zones).toHaveLength(62);
+    expect(gameRules(null, darts)).toBe(darts.rules);
+    expect(darts.scoring).toHaveLength(5);
+  });
+
+  it('can be played as Called shot: any part of the called number’s slice counts', () => {
+    const CALL = { id: 'call' };
+    const hit = (place, r) => ({ x: at(place, r)[0] / darts.unitMm, y: at(place, r)[1] / darts.unitMm });
+    expect(judgeHit(hit(0, 41), darts, CALL, 'n20')).toMatchObject({ zone: 'called', points: 10 }); // the treble
+    expect(judgeHit(hit(0, 25), darts, CALL, 'n20')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(hit(1, 25), darts, CALL, 'n20')).toMatchObject({ zone: 'wrong', points: 0 });
+    expect(judgeHit(hit(0, 3), darts, CALL, 'bull')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(hit(0, 3), darts, CALL, 'n20')).toMatchObject({ zone: 'wrong', points: 0 });
+  });
+});
+
+describe('the practical target', () => {
+  const practical = getTarget('practical');
+  it('scores A 5, C 3 and D 1, each wrapped by the next', () => {
+    expect(zoneAt(practical, 0, -28)).toMatchObject({ id: 'a', points: 5 });
+    expect(zoneAt(practical, 37, -20)).toMatchObject({ id: 'c', points: 3 });
+    expect(zoneAt(practical, 62, -20)).toMatchObject({ id: 'd', points: 1 });
+    expect(zoneAt(practical, 0, 40)).toMatchObject({ id: 'c' }); // below A
+    expect(zoneAt(practical, 0, 80)).toMatchObject({ id: 'd' }); // below C
+  });
+
+  it('has its corners cut off', () => {
+    expect(zoneId(practical, 70, -95)).toBeNull();
+    expect(zoneId(practical, -70, 95)).toBeNull();
+    expect(zoneId(practical, 70, 0)).toBe('d');
+  });
+
+  it('prints letters on its zones, not their points', () => {
+    const svg = printableTargetSvg(practical);
+    for (const letter of ['A', 'C', 'D']) expect(svg).toContain(`>${letter}</text>`);
   });
 });

@@ -205,6 +205,8 @@ export function gameRules(game, target = TEN_RING_TARGET) {
     return `The app calls ${target.kind === 'zones' ? 'a spot' : 'a ring'}. ${CALL_POINTS} points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit.${cost}`;
   }
   if (target.kind === 'zones') {
+    // A target with many pieces states its rules itself, in a sentence.
+    if (target.rules) return target.rules;
     return `${target.zones.map((zone) => `${zone.name} ${signedPoints(zone.points)}`).join(', ')}. A miss scores 0.${target.decorNote ? ` ${target.decorNote}` : ''}`;
   }
   const rules = cleanGame(game, target);

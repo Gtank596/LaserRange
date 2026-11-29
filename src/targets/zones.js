@@ -28,6 +28,8 @@ export const PRINT_PALETTE = {
   top: { fill: '#b9c0c5', stroke: '#222', width: 0.5 },
   good: { fill: '#cfd5d9', stroke: '#222', width: 0.4, dash: '2 1.2' },
   body: { fill: '#e2e6e9', stroke: '#333', width: 0.5 },
+  light: { fill: '#f1f3f5', stroke: '#222', width: 0.45 },
+  mid: { fill: '#cfd5d9', stroke: '#222', width: 0.45 },
   // The tone of the deer's heart, which a laser dot was seen on in one run (2026-11-29).
   solid: { fill: '#b9c0c5', stroke: '#111', width: 0.7 },
   spot: { fill: '#ffffff', stroke: '#000', width: 1 },
@@ -41,6 +43,8 @@ export const SCREEN_PALETTE = {
   top: { fill: 'rgba(99, 212, 175, 0.55)', stroke: '#63d4af', width: 0.9 },
   good: { fill: 'rgba(99, 212, 175, 0.22)', stroke: '#63d4af', width: 0.7, dash: '2.4 1.6' },
   body: { fill: '#2c3f4c', stroke: '#6b7f8d', width: 0.8 },
+  light: { fill: '#243340', stroke: '#8fa3b0', width: 0.6 },
+  mid: { fill: '#35505f', stroke: '#8fa3b0', width: 0.6 },
   solid: { fill: '#40596a', stroke: '#9fb3c0', width: 0.8 },
   spot: { fill: '#63d4af', stroke: '#101820', width: 1 },
   avoid: { fill: '#1c2934', stroke: '#f3a65e', width: 1.3, hatch: 'rgba(243, 166, 94, 0.55)' },
@@ -49,6 +53,7 @@ export const SCREEN_PALETTE = {
 };
 
 let hatchSeq = 0;
+const n1 = (value) => Math.round(value * 10) / 10;
 
 /**
  * The target's picture as SVG shapes, in millimetres from the middle of the
@@ -89,10 +94,13 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
   if (labels) {
     const text = target.zones
       .filter((zone) => zone.label)
-      .flatMap((zone) => [zone.label, ...(zone.moreLabels ?? [])].map((at) => `<text x="${at.x}" y="${at.y}" text-anchor="middle" dominant-baseline="central">${signedPoints(zone.points)}</text>`))
+      // A zone prints its points, or its own letter where it has one (X, A, C, D).
+      .flatMap((zone) => [zone.label, ...(zone.moreLabels ?? [])].map((at) => `<text x="${at.x}" y="${at.y}" text-anchor="middle" dominant-baseline="central">${zone.labelText ?? signedPoints(zone.points)}</text>`))
       .join('');
+    // Text that belongs to no zone: the numbers round a dartboard.
+    const loose = (target.texts ?? []).map((item) => `<text x="${n1(item.x)}" y="${n1(item.y)}" text-anchor="middle" dominant-baseline="central">${item.text}</text>`).join('');
     // A light edge around each number keeps it readable on any fill.
-    parts.push(`<g font-family="Arial, Helvetica, sans-serif" font-size="6.5" font-weight="700" fill="${palette.label}" stroke="${palette === PRINT_PALETTE ? '#fff' : '#101820'}" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">${text}</g>`);
+    parts.push(`<g font-family="Arial, Helvetica, sans-serif" font-size="6.5" font-weight="700" fill="${palette.label}" stroke="${palette === PRINT_PALETTE ? '#fff' : '#101820'}" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">${text}${loose}</g>`);
   }
   const defs = usesHatch
     ? `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="${palette.avoid.hatch}" stroke-width="0.7"/></pattern></defs>`
@@ -108,7 +116,7 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
  * @param {number} scale canvas pixels per millimetre
  */
 export function drawZoneArt(ctx, target, place, scale) {
-  const fills = { top: '#aab2b8', good: '#bcc3c8', body: '#c9cfd3', solid: '#aab2b8', spot: '#eef1f3', avoid: '#eef1f3' };
+  const fills = { top: '#aab2b8', good: '#bcc3c8', body: '#c9cfd3', light: '#e4e8ea', mid: '#bcc3c8', solid: '#aab2b8', spot: '#eef1f3', avoid: '#eef1f3' };
   for (const zone of [...target.zones].reverse()) {
     ctx.beginPath();
     for (const shape of zone.shapes) traceShape(ctx, shape, place, scale);

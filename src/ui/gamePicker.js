@@ -37,7 +37,7 @@ function ringPickerSvg(ring, target) {
 
 /** Called shot's settings: what it will call, what a hit is worth, and whether to say each call. */
 function callHtml(game, target) {
-  const names = target.kind === 'zones' ? callables(target).map((call) => call.name).join(', ') : `any ring, 1 to ${target.ringCount}`;
+  const names = target.kind === 'zones' ? (target.callsSummary ?? callables(target).map((call) => call.name).join(', ')) : `any ring, 1 to ${target.ringCount}`;
   const avoid = (target.zones ?? []).filter((zone) => zone.points < 0);
   return `
     <div class="pick">
@@ -54,11 +54,14 @@ function callHtml(game, target) {
 
 /** What each zone of a target is worth, for the ordinary game on a target made of zones. */
 function zonesHtml(target, enabled) {
-  const rows = target.zones
-    .slice()
-    .sort((a, b) => b.points - a.points)
-    .map((zone) => `<li class="zone-list__row zone-list__row--${zone.role}"><strong>${signedPoints(zone.points)}</strong><span>${zone.name}</span></li>`)
-    .join('');
+  // A board made of many pieces says how it scores in a few lines of its own.
+  const rows = target.scoring
+    ? target.scoring.map((row) => `<li class="zone-list__row${row.role ? ` zone-list__row--${row.role}` : ''}"><strong>${row.points}</strong><span>${row.name}</span></li>`).join('')
+    : target.zones
+        .slice()
+        .sort((a, b) => b.points - a.points)
+        .map((zone) => `<li class="zone-list__row zone-list__row--${zone.role}"><strong>${signedPoints(zone.points)}</strong><span>${zone.name}</span></li>`)
+        .join('');
   return `
     <ul class="zone-list" aria-label="Points for each part of the target">${rows}<li class="zone-list__row"><strong>0</strong><span>A miss</span></li></ul>
     ${target.decorNote ? `<p class="fine-print">${target.decorNote}</p>` : ''}

@@ -10,6 +10,9 @@
 //   { type: 'circle', cx, cy, r }
 //   { type: 'ellipse', cx, cy, rx, ry }
 //   { type: 'poly', points: [[x, y], ...] }   a closed outline of straight edges
+//   { type: 'sector', cx, cy, r0, r1, a0, a1 }   a slice of a ring, as on a dartboard:
+//       between two distances from the centre and two angles. Angles are in
+//       degrees, clockwise from straight up, and a0 may be below zero.
 //   { type: 'stroke', points: [[x, y], ...], width }   a line of some thickness with
 //       rounded ends (an antler). It is scored like any shape, but drawn as a
 //       line by whoever draws the target, so shapePath and traceShape skip it.
@@ -96,6 +99,12 @@ export function shapeContains(shape, x, y) {
   if (shape.type === 'circle') return Math.hypot(x - shape.cx, y - shape.cy) <= shape.r + 1e-9;
   if (shape.type === 'ellipse') return ((x - shape.cx) / shape.rx) ** 2 + ((y - shape.cy) / shape.ry) ** 2 <= 1 + 1e-9;
   if (shape.type === 'poly') return inPolygon(shape.points, x, y);
+  if (shape.type === 'sector') {
+    const r = Math.hypot(x - shape.cx, y - shape.cy);
+    if (r < shape.r0 - 1e-9 || r > shape.r1 + 1e-9) return false;
+    const angle = (Math.atan2(x - shape.cx, -(y - shape.cy)) * 180) / Math.PI;
+    return (((angle - shape.a0) % 360) + 360) % 360 < shape.a1 - shape.a0;
+  }
   if (shape.type === 'stroke') return distanceToLine(shape.points, x, y) <= shape.width / 2 + 1e-9;
   return false;
 }
@@ -108,6 +117,11 @@ export const strokeLinePath = (shape) => `M${shape.points.map(([x, y]) => `${n1(
 /** The shape as an SVG path to fill. A 'stroke' has none (it is drawn as a line). */
 export function shapePath(shape) {
   if (shape.type === 'stroke') return '';
+  if (shape.type === 'sector') {
+    const at = (r, a) => `${n1(shape.cx + r * Math.sin((a * Math.PI) / 180))} ${n1(shape.cy - r * Math.cos((a * Math.PI) / 180))}`;
+    const { r0, r1, a0, a1 } = shape;
+    return `M${at(r1, a0)}A${r1} ${r1} 0 0 1 ${at(r1, a1)}L${at(r0, a1)}A${r0} ${r0} 0 0 0 ${at(r0, a0)}z`;
+  }
   if (shape.type === 'circle' || shape.type === 'ellipse') {
     const rx = shape.type === 'circle' ? shape.r : shape.rx;
     const ry = shape.type === 'circle' ? shape.r : shape.ry;
@@ -125,6 +139,17 @@ export function shapePath(shape) {
  */
 export function traceShape(ctx, shape, place, scale) {
   if (shape.type === 'stroke') return;
+  if (shape.type === 'sector') {
+    const [px, py] = place(shape.cx, shape.cy);
+    // A canvas measures angles from the right; these are measured from straight up.
+    const from = ((shape.a0 - 90) * Math.PI) / 180;
+    const to = ((shape.a1 - 90) * Math.PI) / 180;
+    ctx.moveTo(px + shape.r1 * scale * Math.cos(from), py + shape.r1 * scale * Math.sin(from));
+    ctx.arc(px, py, shape.r1 * scale, from, to);
+    ctx.arc(px, py, shape.r0 * scale, to, from, true);
+    ctx.closePath();
+    return;
+  }
   if (shape.type === 'circle' || shape.type === 'ellipse') {
     const [px, py] = place(shape.cx, shape.cy);
     const rx = (shape.type === 'circle' ? shape.r : shape.rx) * scale;
@@ -145,6 +170,8 @@ export function traceShape(ctx, shape, place, scale) {
 export function shapeBounds(shape) {
   if (shape.type === 'circle') return { x0: shape.cx - shape.r, y0: shape.cy - shape.r, x1: shape.cx + shape.r, y1: shape.cy + shape.r };
   if (shape.type === 'ellipse') return { x0: shape.cx - shape.rx, y0: shape.cy - shape.ry, x1: shape.cx + shape.rx, y1: shape.cy + shape.ry };
+  // For a slice, the box of the whole circle it is cut from: good enough for keeping it on the sheet.
+  if (shape.type === 'sector') return { x0: shape.cx - shape.r1, y0: shape.cy - shape.r1, x1: shape.cx + shape.r1, y1: shape.cy + shape.r1 };
   const xs = shape.points.map((p) => p[0]);
   const ys = shape.points.map((p) => p[1]);
   const pad = shape.type === 'stroke' ? shape.width / 2 : 0;
