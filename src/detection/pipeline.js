@@ -2,6 +2,15 @@ import { createEventGrouper } from './eventGrouper.js';
 import { createFrameDetector } from './frameDetector.js';
 import { DEFAULT_DETECTION_PARAMS, hitConfidence } from './params.js';
 
+// Besides hits, the pipeline notes flashes "too faint to count": something
+// rose at least faintShare of the way to counting, for a moment, in one place,
+// and never became a hit. A faint flash is reported once, when it ends, as
+// `faint` on that frame's result:
+//   { t, durationMs, share, rise, need, x, y, r, g, b, bg }
+// (see frameDetector.js, "nearest"). It is not a hit and is never scored. It is
+// there so that "the app did not register it" can be told apart from "the
+// camera did not see it".
+
 /**
  * Frame detector + event grouper as one unit: feed it frames, get hits.
  * @param {number} width  working image width in pixels
@@ -16,6 +25,9 @@ export function createFlashPipeline(width, height, overrides = {}, options = {})
   let lastDisturbedT = -Infinity;
   let largeSince = null;
   let firstT = null;
+  /** A faint flash being followed: { startT, lastT, top } (top: its nearest miss at its strongest). */
+  let faintRun = null;
+  let lastSpotT = -Infinity;
 
   const decorate = (event) => {
     if (!event) return null;
@@ -51,6 +63,7 @@ export function createFlashPipeline(width, height, overrides = {}, options = {})
           largestFraction: 0,
           blob: null,
           event: null,
+          faint: null,
         };
       }
       const frame = detector.process(data);
@@ -77,6 +90,25 @@ export function createFlashPipeline(width, height, overrides = {}, options = {})
         if (frame.status === 'ok' && t - lastDisturbedT >= params.settleMs) blob = frame.best;
         event = grouper.push(t, blob);
       }
+
+      // Too faint to count: close to counting, with no spot in the frame, and not the tail of a hit that just ended.
+      if (frame.best) lastSpotT = t;
+      const near = frame.nearest;
+      const faintNow = !disturbed && frame.status === 'ok' && !frame.best && near !== null && near.share >= params.faintShare && t - lastDisturbedT >= params.settleMs && t - lastSpotT > params.cooldownMs;
+      let faint = null;
+      if (faintNow) {
+        if (!faintRun) faintRun = { startT: t, lastT: t, top: near };
+        else {
+          faintRun.lastT = t;
+          if (near.share > faintRun.top.share) faintRun.top = near;
+        }
+      } else if (faintRun && (disturbed || frame.best || t - faintRun.lastT > params.maxGapMs)) {
+        const run = faintRun;
+        faintRun = null;
+        // One that grew into a spot was the start of a hit; one cut short by movement is not trusted;
+        // one that stayed is part of the scene.
+        if (!disturbed && !frame.best && run.lastT - run.startT <= params.maxEventMs) faint = { t: run.startT, durationMs: run.lastT - run.startT, ...run.top };
+      }
       return {
         status: frame.status,
         candidateFraction: frame.candidateFraction,
@@ -85,7 +117,13 @@ export function createFlashPipeline(width, height, overrides = {}, options = {})
         largestFraction: frame.largest ? frame.largest.fraction : 0,
         blob,
         event: decorate(event),
+        faint,
       };
+    },
+
+    /** How bright the watched area is to the camera (see frameDetector.js scene). */
+    scene() {
+      return detector.scene();
     },
 
     flush() {

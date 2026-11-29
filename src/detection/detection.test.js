@@ -467,3 +467,121 @@ describe('exposure model (illustrative)', () => {
     }
   });
 });
+
+describe('a dot on a bright background', () => {
+  const W = 80;
+  const H = 60;
+  /** A plain grey picture, the same in every channel. */
+  const plain = (level) => {
+    const frame = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) frame.set([level, level, level, 255], i * 4);
+    return frame;
+  };
+  /** The same picture with a 3 x 3 dot of one colour, its middle at 40, 30. */
+  const withDot = (frame, [r, g, b], cx = 40, cy = 30) => {
+    const out = new Uint8ClampedArray(frame);
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) out.set([r, g, b, 255], (y * W + x) * 4);
+    return out;
+  };
+  /** Runs frames through the pipeline at 60 a second. */
+  const run = (frames, params = {}) => {
+    const pipeline = createFlashPipeline(W, H, { warmupMs: 0, ...params });
+    const hits = [];
+    const faint = [];
+    frames.forEach((frame, i) => {
+      const result = pipeline.process(frame, i * FRAME_MS);
+      if (result.event?.accepted) hits.push(result.event);
+      if (result.faint) faint.push(result.faint);
+    });
+    const last = pipeline.flush();
+    if (last?.accepted) hits.push(last);
+    return { hits, faint, pipeline };
+  };
+  /** Twenty quiet frames, the dot for `lit` frames, then twenty quiet ones. */
+  const flash = (level, colour, lit = 3) => [...Array(20).fill(plain(level)), ...Array(lit).fill(withDot(plain(level), colour)), ...Array(20).fill(plain(level))];
+
+  it('is found on paper so bright that redness has no room to rise by the usual amount', () => {
+    // Paper at 210: red can rise by 45 at most. This dot's redness is 40.
+    const { hits } = run(flash(210, [255, 215, 215]));
+    expect(hits).toHaveLength(1);
+    expect(Math.abs(hits[0].x - 40.5 / W)).toBeLessThan(0.01);
+    // The pixel as the camera gave it is kept with the hit.
+    expect(hits[0].px).toEqual({ r: 255, g: 215, b: 215, bg: 210 });
+  });
+
+  it('was not found there by the fixed amount alone', () => {
+    const { hits } = run(flash(210, [255, 215, 215]), { headroomShare: 1e9 });
+    expect(hits).toHaveLength(0);
+  });
+
+  it('reads as strong when it uses all the room there is', () => {
+    const { hits } = run(flash(210, [255, 210, 210]));
+    expect(confidenceWord(hits[0].confidence)).toBe('strong');
+  });
+
+  it('still has to rise by the full amount on a darker background', () => {
+    // The same rise of 40, on a background at 110: there is room for 60 there, so 60 is asked.
+    const { hits, faint } = run(flash(110, [150, 110, 110]));
+    expect(hits).toHaveLength(0);
+    expect(faint).toHaveLength(1);
+  });
+
+  it('never counts a rise under the floor, however bright the paper', () => {
+    // Paper at 240 leaves room for 15. A rise of 15 is all there can be, and it is not enough.
+    const { hits } = run(flash(240, [255, 240, 240]));
+    expect(hits).toHaveLength(0);
+  });
+
+  it('reports nothing for 300 frames of noise on bright paper', () => {
+    const random = mulberry32(11);
+    const frames = Array.from({ length: 300 }, () => {
+      const frame = new Uint8ClampedArray(W * H * 4);
+      for (let i = 0; i < W * H * 4; i += 4) frame.set([215 + Math.round((random() - 0.5) * 12), 215 + Math.round((random() - 0.5) * 12), 215 + Math.round((random() - 0.5) * 12), 255], i);
+      return frame;
+    });
+    const { hits, faint } = run(frames);
+    expect(hits).toHaveLength(0);
+    expect(faint).toHaveLength(0);
+  });
+
+  describe('too faint to count', () => {
+    it('is noted once, with where it was and how far it got', () => {
+      // Paper at 210 asks for a rise of 27. This one rises by 18: two thirds of the way.
+      const { hits, faint } = run(flash(210, [240, 222, 222]));
+      expect(hits).toHaveLength(0);
+      expect(faint).toHaveLength(1);
+      expect(faint[0]).toMatchObject({ rise: 18, need: 27, r: 240, g: 222, b: 222, bg: 210 });
+      expect(faint[0].share).toBeCloseTo(18 / 27, 2);
+      expect(Math.abs(faint[0].x - 40.5 / W)).toBeLessThan(0.02);
+      expect(Math.abs(faint[0].y - 30.5 / H)).toBeLessThan(0.02);
+      expect(faint[0].t).toBeCloseTo(20 * FRAME_MS, 6);
+    });
+
+    it('is not noted for something less than half way there', () => {
+      const { faint } = run(flash(210, [225, 215, 215])); // a rise of 10 of the 27 needed
+      expect(faint).toHaveLength(0);
+    });
+
+    it('is not noted for the fading end of a hit that was counted', () => {
+      const frames = [...Array(20).fill(plain(210)), ...Array(3).fill(withDot(plain(210), [255, 215, 215])), ...Array(2).fill(withDot(plain(210), [240, 222, 222])), ...Array(20).fill(plain(210))];
+      const { hits, faint } = run(frames);
+      expect(hits).toHaveLength(1);
+      expect(faint).toHaveLength(0);
+    });
+
+    it('is noted once, not over and over, for something faint that comes and stays', () => {
+      // The background takes it in within a few frames, so what is noted is its arrival.
+      const { faint } = run(flash(210, [240, 222, 222], 90)); // a second and a half
+      expect(faint).toHaveLength(1);
+    });
+  });
+
+  it('can say how bright the watched area is to the camera', () => {
+    const frame = plain(100);
+    // The right-hand fifth is paper at 210.
+    for (let y = 0; y < H; y++) for (let x = 64; x < W; x++) frame.set([210, 210, 210, 255], (y * W + x) * 4);
+    const { pipeline } = run([frame, frame]);
+    expect(pipeline.scene()).toEqual({ luma50: 100, luma90: 210 });
+    expect(createFlashPipeline(W, H).scene()).toBeNull(); // before any frame
+  });
+});

@@ -24,6 +24,8 @@ import { getTarget } from '../calibration/targets.js';
  * @property {string} [call]     where the game had got to when the hit landed: in Called shot the id of the spot being
  *                               called, in 301 the points left, in Clear the stall which things were down (games/games.js)
  * @property {number} [player]   in a session with two players: whose hit it was, 0 or 1
+ * @property {number[]} [px]     its strongest pixel as the camera gave it: red, green, blue, 0-255 (from 2026-11-29)
+ * @property {number} [bg]       how bright that pixel's background was, 0-255
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)

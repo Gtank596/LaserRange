@@ -90,7 +90,11 @@ const SCENE = {
   large: { ok: false, text: 'Something lit is too big to be a hit' },
   unstable: { ok: false, text: 'The picture changed: settling' },
   adapting: { ok: false, text: 'The picture changed: settling' },
+  faint: { ok: false, text: 'Saw a flash too faint to count' },
 };
+
+/** How many flashes too faint to count are saved with a session in full. All of them are counted. */
+const FAINT_KEPT = 60;
 
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
@@ -639,6 +643,10 @@ export function sessionScreen(root) {
       paused: false,
       // What was seen and not counted, and why (saved with the session).
       skips: createSkipCounter(),
+      // Flashes that got part of the way to counting (detection/pipeline.js): how many, and the first of them in full.
+      faint: { count: 0, list: [] },
+      // How bright the sheet is to the camera, read when the session ends.
+      light: () => pipeline?.scene() ?? null,
       scene: 'warming',
       disturbed: null, // { kind, at } of the latest frame that was not trusted
       video: videoSession,
@@ -670,6 +678,7 @@ export function sessionScreen(root) {
         live.scene = result.status;
         if (result.status !== 'ok') live.disturbed = { kind: result.status, at: frame.now };
         if (result.event?.accepted) addHit(inPicture(result.event));
+        if (result.faint) addFaint(result.faint);
       }),
       timer: window.setInterval(renderLive, UI_REFRESH_MS),
     };
@@ -810,6 +819,24 @@ export function sessionScreen(root) {
     renderLive();
   }
 
+  /** Notes a flash that was seen but was too faint to count. It is not a hit. */
+  function addFaint(faint) {
+    const at = live.view ? fromView(live.view, faint) : faint;
+    live.faint.count += 1;
+    // Say so on screen for a moment: whoever is aiming then knows the app saw something.
+    live.disturbed = { kind: 'faint', at: performance.now() };
+    if (live.faint.list.length >= FAINT_KEPT) return;
+    // rise and need: how far its redness rose and how far it had to, 0-255. px: the pixel as the camera gave it
+    // (red, green, blue). bg: how bright that pixel's background was.
+    const entry = { tMs: Math.round(live.clock.elapsed(faint.t)), x: round(at.x), y: round(at.y), durationMs: Math.round(faint.durationMs), rise: faint.rise, need: faint.need, px: [faint.r, faint.g, faint.b], bg: faint.bg };
+    if (live.mapper) {
+      const place = live.mapper.imageToTarget(at.x, at.y);
+      entry.targetX = round(place.x);
+      entry.targetY = round(place.y);
+    }
+    live.faint.list.push(entry);
+  }
+
   function addHit(event) {
     const hit = {
       tMs: Math.round(live.clock.elapsed(event.t)),
@@ -819,6 +846,8 @@ export function sessionScreen(root) {
       frames: event.frames,
       durationMs: Math.round(event.durationMs),
       travel: round(event.travel),
+      // Its strongest pixel as the camera gave it (red, green, blue), and how bright that pixel's background was.
+      ...(event.px ? { px: [event.px.r, event.px.g, event.px.b], bg: event.px.bg } : {}),
     };
     let onGoal = false;
     let judged = null;
@@ -994,6 +1023,7 @@ export function sessionScreen(root) {
     const pending = session.flush();
     if (pending?.accepted) addHit(pending);
     live = null;
+    const light = session.light();
     session.video.stop();
     session.wake?.release();
     // When the game was finished, its last line ("All clear!") is left to be said.
@@ -1022,6 +1052,9 @@ export function sessionScreen(root) {
       // The part of the picture analysed, when that was not all of it (calibration/view.js).
       ...(session.view ? { view: { x: round(session.view.x), y: round(session.view.y), w: round(session.view.w), h: round(session.view.h) } } : {}),
       notCounted: session.skips.counts(),
+      // Flashes seen but too faint to count, and how bright the sheet was to the camera (0-255; luma90 is about the white paper).
+      ...(session.faint.count ? { faint: session.faint } : {}),
+      ...(light ? { light } : {}),
       build: BUILD_ID,
       hits: session.hits,
     };

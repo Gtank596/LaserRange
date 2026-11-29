@@ -10,6 +10,29 @@ export const DEFAULT_DETECTION_PARAMS = Object.freeze({
   // --- per-pixel test ---
   /** Minimum rise in redness (R - max(G, B), 0-255) above the background. */
   redDelta: 60,
+  /**
+   * On a bright background redness has little room to rise. Redness is how far
+   * red stands above green and blue, and red stops at 255: on paper that the
+   * camera sees at 210, a dot can raise it by 45 at most, however bright the
+   * dot is, so it can never rise by redDelta. Where the background leaves less
+   * room than redDelta needs, a pixel counts when its redness rises by this
+   * share of the room it has: 60% of the way to the ceiling.
+   * Added 2026-11-29 after a run on the Carnival sheet in which hits registered
+   * weakly on its mid greys, barely on its lightest grey, and not at all on its
+   * white star, while flashes that landed on the black border read at full
+   * strength. UNVERIFIED: the share is a guess. No frame from that run was
+   * kept, so what a dot on white paper really looks like to the camera (how
+   * far red rises, how much green and blue rise with it) has not been measured.
+   */
+  headroomShare: 0.6,
+  /** However little room there is, a pixel never counts for a rise smaller than this: ordinary noise stays out. A guess. */
+  minRedDelta: 25,
+  /**
+   * A flash that got at least this share of the way to counting, and no
+   * further, is noted as "too faint to count" (see pipeline.js). It is not a
+   * hit; it is a record that something was seen.
+   */
+  faintShare: 0.5,
   /** Minimum rise in brightness (0-255) for a blown-out pixel to count as a flash core. */
   lumaDelta: 60,
   /** Red channel level at or above which a pixel counts as blown out. */
@@ -88,7 +111,9 @@ export const DOT_LIMITS = Object.freeze({
 
 /**
  * Rough 0-1 signal strength for an accepted hit: how far its brightest pixel
- * rose above the threshold. A heuristic for display, not a probability.
+ * rose above what it needed to count. On a bright background a pixel needs
+ * less (see headroomShare), and its rise is scaled to match, so "strong" means
+ * the same thing everywhere. A heuristic for display, not a probability.
  */
 export function hitConfidence(event, params = DEFAULT_DETECTION_PARAMS) {
   const margin = (event.peak - params.redDelta) / params.redDelta;

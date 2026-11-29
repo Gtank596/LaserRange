@@ -296,6 +296,13 @@ export function sessionSummaryHtml(session, { bests = [] } = {}) {
             : ''
         }
         ${
+          session.faint?.count
+            ? `<div class="metric metric--wide"><dt>Too faint to count</dt><dd>${session.faint.count} flash${session.faint.count === 1 ? '' : 'es'} <small>(seen, but short of what the app needs to call it a hit${
+                session.light?.luma90 >= 200 ? '. The sheet was very bright in the camera, which leaves a dot on white paper little room to show: less light on the sheet may help' : ''
+              })</small></dd></div>`
+            : ''
+        }
+        ${
           lengths
             ? `<div class="metric metric--wide"><dt>Each flash stayed lit</dt><dd>${describeFlashLengths(lengths)} <small>(as the camera saw it, to the nearest video frame)</small></dd></div>`
             : ''

@@ -5,7 +5,7 @@ import { DEFAULT_DETECTION_PARAMS } from './params.js';
 //
 // push(t, blob) is called for every frame, with the frame's best spot or null.
 // It returns null, or one event:
-//   { accepted: true,  index, t, endT, durationMs, frames, x, y, travel, peak, area, stray }
+//   { accepted: true,  index, t, endT, durationMs, frames, x, y, travel, peak, area, stray, px }
 //   { accepted: false, reason: 'cooldown' | 'persistent', ...same fields }
 // cancel(reason) discards the hit in progress (used when the scene is disturbed;
 // the pipeline passes 'motion' or 'large').
@@ -13,7 +13,9 @@ import { DEFAULT_DETECTION_PARAMS } from './params.js';
 // x, y is where the spot was when it first appeared (its first aimWindowMs),
 // and travel is how far it had moved from there by its last frame, as a share
 // of the picture. durationMs runs from the first frame it was seen in to the
-// last, so the light was on for about one frame longer than that.
+// last, so the light was on for about one frame longer than that. px is the
+// strongest pixel of its strongest frame as the camera gave it ({ r, g, b, bg }),
+// when the detector supplied one.
 
 /**
  * @param {Partial<typeof DEFAULT_DETECTION_PARAMS>} [overrides]
@@ -35,6 +37,7 @@ export function createEventGrouper(overrides = {}) {
     peak: ev.peak,
     area: ev.area,
     stray: ev.stray,
+    ...(ev.px ? { px: ev.px } : {}),
   });
 
   function finish() {
@@ -76,7 +79,10 @@ export function createEventGrouper(overrides = {}) {
           active.ax += blob.x * blob.strength;
           active.ay += blob.y * blob.strength;
         }
-        if (blob.peak > active.peak) active.peak = blob.peak;
+        if (blob.peak > active.peak) {
+          active.peak = blob.peak;
+          if (blob.px) active.px = blob.px;
+        }
         if (blob.area > active.area) active.area = blob.area;
 
         if (!active.persistent && t - active.startT > p.maxEventMs) {

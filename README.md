@@ -53,6 +53,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Ring hunt and Called shot on Silhouette, where the X is ring 11 | Built; each run as a simulated session in a desktop browser. **Not run on the phone** |
 | Two players in one session: each plays their own game on the same sheet, in turns of 3, 5 or 10 hits or the whole go; the app keeps both scores, says whose turn it is, and names the winner | Built; a Bullseye match played out and a 301 match begun, as simulated sessions in a desktop browser. **Not run on the phone** |
 | Personal bests: the best done in each game on each target, shown under the game and announced when a session beats it | Built; checked in a desktop browser against saved sessions. **No real session has set one through the app yet** |
+| A dot on bright paper: where the background is too bright for redness to rise by the usual amount, a pixel counts for 60% of the room it has left. Flashes that got half way to counting are noted as "too faint to count", shown for a moment and saved with the session, with the pixel the camera gave | Built after a run in which hits on the lighter parts of the Carnival sheet were weak or missing (see "A run where the lighter the paper, the weaker the hit"). Unit tests, and one simulated session. **Not run on the phone: whether it fixes that run is not known** |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
 ## Setup (Windows 11)
@@ -524,6 +525,49 @@ What this run does not show: that each hit was placed where it landed when seen 
 (Gabriel checked that by eye in an earlier run on the ring sheet at closer range, and did not say this time);
 more than two sheets; the sheet marked in all four corners, unless that was the other sheet.
 
+### A run where the lighter the paper, the weaker the hit
+
+Session started Nov 29, 2026, 19:32 UTC, build `ce46b43`, iPhone, rear camera. Target Carnival, game Clear the
+stall, set for two players with the whole go as a turn (only the first player shot). Sensitivity Normal, Dot
+size limit Normal, Target: Find it automatically. Two sheets in the picture; the closer view was used, 27% of
+the picture wide and 20% high, so the sheet was about 22% of the picture's width: further back than in the
+run on two sheets the day before (about 33%).
+
+Gabriel's report: the phone "was having a hard time registering hits", only some things on the stall could be
+hit, and it was the same in other games.
+
+What the export shows: 20 hits in 3 minutes 34. All three ducks and all four bottles went down, three of the
+eight cans, and the star never. Sorted by what was under the dot, with the strength the app gave the hit (1 is
+the most it shows):
+
+| Under the dot | Printed tone | Strength of the hits there |
+|---|---|---|
+| The black border (3 hits that landed on it) | black | 1.0, 1.0, 1.0 |
+| A duck | the darkest grey | 0.19 to 0.23 the first time; 0.03 to 0.13 later |
+| A bottle | the middle grey | 0.16 to 0.24 |
+| A can | the lightest grey | 0.04 to 0.08, seen for 2 or 3 frames |
+| The star | white | never counted |
+
+- **The lighter the paper under the dot, the weaker the hit,** down to nothing on white. Three of the four
+  hits recorded as misses landed on the black border and were the strongest of the session; the fourth was
+  beside a bottle at 0.04.
+- **Only the peak of each flash was counted.** These hits were lit for 0 to 233 ms as the app saw them, many
+  for a frame or two. In the run the day before they were lit for 140 to 400 ms. The dot was only just over
+  the line, so most of each flash fell under it, and some flashes will never have crossed it.
+- **Why, as far as it can be told without a picture:** the detector asked every pixel for the same rise in
+  redness (60 of 255). Redness is how far red stands above green and blue, and red stops at 255. On paper the
+  camera sees at 200, red can rise by 55 at most whatever the dot does, so the rise asked for cannot happen.
+  On black there is all the room in the world. That fits the order in the table.
+- **Not explained:** why this run and not the one the day before, which had white on its sheet too and mostly
+  full-strength hits. The phone was further back and it was a different time of day; how bright the sheet was
+  to the camera was not recorded in either run. No frame was kept, so what a dot on white paper looked like to
+  the camera (how far red rose, whether green and blue rose with it) is not known.
+
+What was changed (see "How detection works"): the rise a pixel needs now depends on how bright its background
+is; flashes that got half way are noted and saved; every hit saves the pixel the camera gave for it; and a
+session saves how bright the sheet was. **None of that has run on the phone.** If hits on white are still
+missed, the next export will say how close they came and what the camera saw.
+
 ## The dashboard, Dev settings and the gift card
 
 The dashboard carries only what a session needs: Start session, History, Print the target, and Welcome and
@@ -798,6 +842,11 @@ counted in the first 2 seconds after starting, while the camera settles.
 
 1. **Per pixel:** how much redder is it than it was (red minus the larger of green and blue)? A pixel also counts
    if it is blown out and much brighter than before, which is how the white centre of a bright dot is kept.
+   **How much redder it has to be depends on its background.** The usual amount is 60 of 255 (35 with
+   Sensitivity High, 90 with Low). Red stops at 255, so on a background brighter than about 155 there is not
+   room for a rise of 60; there a pixel counts for 60% of the room it has, and never for less than 25. On
+   paper the camera sees at 210 that is a rise of 27. A hit's strength is measured against what its own pixel
+   needed, so "strong" means the same everywhere. The 60% and the 25 are guesses (Nov 29).
 2. **Per frame:** changed pixels are grouped into regions. A region must be small (a dot, not a red shirt) and
    contain at least one genuinely red pixel. If a large share of the frame changes at once, the frame is treated
    as a lighting change or camera movement and skipped.
@@ -810,6 +859,16 @@ counted in the first 2 seconds after starting, while the camera settles.
    next. The hit is placed where the spot was in its first 50 ms. Something that stays lit longer than 1000 ms
    is rejected as an object (400 ms until the first cartridge run), and a second hit within 120 ms of the last
    is suppressed.
+
+**Too faint to count.** Each frame the detector also reports the watched pixel that came closest to counting.
+If something gets at least half way there, for a moment, in one place, and never becomes a hit, it is noted
+as a flash too faint to count: the session screen says so for a moment, and the session saves how many there
+were and the first 60 in full (`faint`: where, how far redness rose and how far it had to, and the pixel as
+the camera gave it). These are not hits and are never scored. They are there so that "the app did not count
+it" can be told from "the camera did not see it". Something faint that comes and stays is noted once, when
+it arrives. A session also saves how bright the watched area was to the camera (`light`: the middle value and
+the level 90% of it is under, which on a printed sheet is about the white paper), and each hit saves its
+strongest pixel as the camera gave it (`px`, `bg`).
 
 Known gap: a small reddish object entering the view slowly, with no trailing edge yet in frame, can still look
 like a flash for a frame or two. Limiting detection to the calibrated target area (milestone 4) should reduce
@@ -905,6 +964,12 @@ score, and distances can later be given in millimetres.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
 - **Several sheets on the wall.** One session on paper with two sheets (see "Two sheets on the wall, on
   paper"). More than two, and hit placement through the closer view, are not checked.
+- **A dot on bright paper.** The rule that asks less of a pixel on a bright background is a guess made from
+  one run's export, with no picture to check it against (see "A run where the lighter the paper, the weaker
+  the hit"). It has not run on the phone. It may not be enough: if the camera shows a dot on white paper as
+  nearly white, with red, green and blue all high, there is little redness to find at any setting. It may be
+  too much: asking for less could let through something that is not a flash, which has not been seen in tests
+  and has not been tried on a camera. Paper the camera sees above about 240 leaves no room at all.
 - **A light held on and moved** has not been tried. (The 25 hits tracing a loop at the end of the run on two
   sheets were separate presses, by Gabriel's report.)
 - **Two players.** A turn counts the hits the app sees. A shot that misses the sheet is not seen, so the count

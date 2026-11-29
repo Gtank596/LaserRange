@@ -10,6 +10,12 @@ import { DEFAULT_DETECTION_PARAMS } from './params.js';
 // core a bright red dot can produce). Candidates are grouped into regions;
 // a region must be small and must contain at least one red-dominant pixel.
 //
+// How big a jump a pixel needs depends on how bright its background is: on
+// bright paper there is little room left under 255, so less is asked there
+// (params.js, headroomShare). Each frame also reports its "nearest miss": the
+// watched pixel that came closest to counting, and how close. The pipeline
+// uses that to note flashes too faint to count.
+//
 // Status values:
 //   'warming'  first frame, background being initialised (the pipeline also
 //              reports 'warming' for its whole start-of-run warm-up)
@@ -57,17 +63,39 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
   const moved = new Uint8Array(pixels); // since the previous frame: 1 brighter, 2 darker
   const findBlobs = createBlobFinder(width, height);
   const maxArea = Math.max(p.minArea, Math.floor(count * p.maxAreaFraction));
+  // Above this background brightness there is not room for redness to rise by redDelta.
+  const brightFrom = 255 - p.redDelta / p.headroomShare;
+  const leastDelta = Math.min(p.minRedDelta, p.redDelta);
   let initialised = false;
   let fastFrames = 0;
 
-  const empty = (status, candidateFraction = 0, motionFraction = 0, largest = null) => ({
+  const empty = (status, candidateFraction = 0, motionFraction = 0, largest = null, nearest = null) => ({
     status,
     candidateFraction,
     motionFraction,
     largest,
     blobs: [],
     best: null,
+    nearest,
   });
+
+  /** A pixel as the camera gave it, with the background it was judged against. */
+  const pixelAt = (data, i) => ({ r: data[i * 4], g: data[i * 4 + 1], b: data[i * 4 + 2], bg: Math.round(bgLuma[i]) });
+
+  /** The strongest pixel of a spot, as the camera gave it. */
+  function peakPixel(blob, data) {
+    let at = -1;
+    let top = 0;
+    for (let y = blob.minY; y <= blob.maxY; y++) {
+      for (let i = y * width + blob.minX, end = y * width + blob.maxX; i <= end; i++) {
+        if (score[i] > top) {
+          top = score[i];
+          at = i;
+        }
+      }
+    }
+    return at < 0 ? null : pixelAt(data, at);
+  }
 
   /** The biggest lit region of a frame, with its size as a share of the picture. */
   const describeLargest = (regions) => {
@@ -105,6 +133,33 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
       fastFrames = Math.max(fastFrames, frames);
     },
 
+    /**
+     * How bright the watched area is to the camera, from the background kept
+     * for it: the middle value and the level 90% of it is under, 0-255. On a
+     * printed sheet the second is about the brightness of the white paper.
+     * Null before the first frame.
+     */
+    scene() {
+      if (!initialised) return null;
+      const histogram = new Uint32Array(256);
+      let watched = 0;
+      for (let i = 0; i < pixels; i++) {
+        if (mask !== null && mask[i] === 0) continue;
+        histogram[Math.max(0, Math.min(255, Math.round(bgLuma[i])))] += 1;
+        watched += 1;
+      }
+      if (!watched) return null;
+      const level = (share) => {
+        let seen = 0;
+        for (let value = 0; value < 256; value++) {
+          seen += histogram[value];
+          if (seen >= watched * share) return value;
+        }
+        return 255;
+      };
+      return { luma50: level(0.5), luma90: level(0.9) };
+    },
+
     /** @param {Uint8ClampedArray | Uint8Array} data RGBA pixels, width * height * 4 */
     process(data) {
       if (data.length !== pixels * 4) throw new Error(`Expected ${pixels * 4} bytes, got ${data.length}`);
@@ -126,6 +181,12 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
       const fast = fastFrames > 0;
       let candidates = 0;
       let moving = 0;
+      // The watched pixel that came closest to counting, as a share of what it needed (1 or more: it counted).
+      let nearShare = 0;
+      let nearAt = -1;
+      let nearRise = 0;
+      let nearNeed = 0;
+      let nearBg = 0;
       for (let i = 0, j = 0; i < pixels; i++, j += 4) {
         if (mask !== null && mask[i] === 0) {
           score[i] = 0;
@@ -155,17 +216,34 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
           moved[i] = 0;
         }
 
+        // What this pixel needs to rise by: redDelta, or less where its background is too bright to leave room for that.
+        let need = p.redDelta;
+        if (bgLuma[i] > brightFrom) {
+          need = p.headroomShare * (255 - bgLuma[i]);
+          if (need < leastDelta) need = leastDelta;
+        }
+        // Scores are scaled so that "just enough" is redDelta everywhere, whatever was needed here.
+        const scale = p.redDelta / need;
+
         let s = 0;
         let redFlag = 0;
-        if (dRed >= p.redDelta) {
-          s = dRed;
+        if (dRed >= need) {
+          s = dRed * scale;
           redFlag = 1;
-        } else if (r >= p.saturation && dLuma >= p.lumaDelta) {
-          s = dLuma;
+        } else if (r >= p.saturation && dLuma * scale >= p.lumaDelta) {
+          s = dLuma * scale;
         }
         score[i] = s;
         isRed[i] = redFlag;
         if (s > 0) candidates += 1;
+        if (dRed > nearShare * need) {
+          nearShare = dRed / need;
+          nearAt = i;
+          nearRise = dRed;
+          nearNeed = need;
+          // The background it was judged against, before this frame moves it.
+          nearBg = bgLuma[i];
+        }
 
         // Candidate pixels barely move the background, so a flash does not
         // erase itself; everything else tracks the scene.
@@ -184,7 +262,12 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
         fastFrames = 4;
         return empty('unstable', candidateFraction, motionFraction);
       }
-      if (candidates === 0) return empty('ok', 0, motionFraction);
+      // share: how far it got towards counting. rise and need: its rise in redness and what it needed, 0-255.
+      const nearest =
+        nearAt < 0
+          ? null
+          : { share: nearShare, rise: Math.round(nearRise), need: Math.round(nearNeed), x: ((nearAt % width) + 0.5) / width, y: (Math.floor(nearAt / width) + 0.5) / height, ...pixelAt(data, nearAt), bg: Math.round(nearBg) };
+      if (candidates === 0) return empty('ok', 0, motionFraction, null, nearest);
 
       const regions = findBlobs(score, isRed);
       const largest = describeLargest(regions);
@@ -201,8 +284,10 @@ export function createFrameDetector(width, height, overrides = {}, { mask = null
         // Movement not explained by the spot itself, as a share of the frame.
         best.stray = strayPixels(best, moving) / count;
         if (best.stray > p.maxStrayFraction) return empty('motion', candidateFraction, motionFraction, largest);
+        // The spot's strongest pixel as the camera gave it, kept with the hit so a weak one can be understood later.
+        best.px = peakPixel(best, data);
       }
-      return { status: 'ok', candidateFraction, motionFraction, largest, blobs, best };
+      return { status: 'ok', candidateFraction, motionFraction, largest, blobs, best, nearest };
     },
   };
 }
