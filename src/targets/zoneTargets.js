@@ -82,8 +82,9 @@ const DEER = {
 //
 // Two figures from the chest up. The friend stands in front, a little right of
 // the middle. The threat is behind and to the left: the head shows beside the
-// friend's, the left shoulder, arm and hip show down the left side, and the
-// other arm reaches across the friend's chest, with a blade at the neck.
+// friend's, and one arm comes down from the shoulder to an elbow out at the
+// left, then across the friend's chest to a blade at the neck. Below the elbow
+// the threat's body shows as a narrow strip beside the friend.
 // Four marked spots on the threat are the places to aim for.
 
 const FRIEND_HEAD = { type: 'ellipse', cx: 20, cy: -58, rx: 19, ry: 23 };
@@ -92,14 +93,24 @@ const FRIEND_BODY = smoothPoly([
   [72, 105, 1], [72, 30], [70, -3], [62, -19], [48, -26], [32, -31], [30, -42, 1],
 ]);
 const THREAT_HEAD = { type: 'ellipse', cx: -10, cy: -76, rx: 18, ry: 21 };
+// The body is slim and mostly hidden behind the friend; it shows down the left side, below the arm.
 const THREAT_BODY = smoothPoly([
-  [-26, -60, 1], [-30, -51], [-46, -47], [-62, -41], [-70, -25], [-74, 6], [-73, 40], [-68, 72], [-66, 105, 1],
-  [10, 105, 1], [10, -50], [-2, -57, 1],
+  [-22, -60, 1], [-27, -51], [-40, -47], [-56, -43], [-58, -30], [-54, -10], [-54, 20], [-56, 60], [-57, 105, 1],
+  [10, 105, 1], [10, -50], [0, -57, 1],
 ]);
-// The arm that reaches across in front of the friend, ending in a fist at the friend's neck.
-const THREAT_ARM = smoothPoly([[-36, -11, 1], [-10, -15], [12, -23], [22, -32], [31, -29], [33, -20], [26, -9], [10, 3], [-12, 9], [-36, 13, 1]]);
+// One arm, in front of everything: down from the shoulder to an elbow that
+// sticks out to the left, then across the friend's chest and up to a fist at
+// the friend's neck.
+const THREAT_ARM = smoothPoly([
+  // the shoulder and the outside of the upper arm, down to the elbow
+  [-56, -43], [-66, -38], [-72, -24], [-76, -4], [-77, 14], [-72, 26], [-58, 30],
+  // the underside of the forearm, out to the fist
+  [-36, 24], [-12, 14], [8, 4], [22, -8], [31, -18], [33, -27], [26, -33], [18, -30],
+  // back along the top of the forearm to the inside of the elbow, and up the inside of the upper arm
+  [8, -18], [-10, -8], [-32, 2], [-50, 8], [-54, -4], [-52, -20], [-48, -34],
+]);
 // The places to aim for on the threat: head, shoulder, elbow, hip.
-const THREAT_SPOTS = [[-18, -78], [-57, -29], [-62, 22], [-55, 74]].map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 7 }));
+const THREAT_SPOTS = [[-18, -78], [-60, -28], [-65, 14], [-44, 74]].map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 7 }));
 
 const RESCUE = {
   ...TALL_FRAME,
@@ -109,17 +120,15 @@ const RESCUE = {
   blurb: 'A threat holding someone you must not hit. Hitting the friend costs 10.',
   maxPoints: 10,
   zones: [
-    { id: 'arm', name: 'Threat’s arm across the friend', points: 5, role: 'solid', shapes: [THREAT_ARM], label: { x: -8, y: -3 } },
-    { id: 'friend', name: 'The friend', points: -10, role: 'avoid', shapes: [FRIEND_HEAD, FRIEND_BODY], label: { x: 20, y: 62 } },
     { id: 'spot', name: 'A marked spot on the threat', points: 10, role: 'spot', shapes: THREAT_SPOTS, label: { x: -18, y: -78 }, moreLabels: THREAT_SPOTS.slice(1).map((spot) => ({ x: spot.cx, y: spot.cy })) },
+    { id: 'arm', name: 'Rest of the threat’s arm', points: 5, role: 'solid', shapes: [THREAT_ARM], label: { x: -20, y: 7 } },
+    { id: 'friend', name: 'The friend', points: -10, role: 'avoid', shapes: [FRIEND_HEAD, FRIEND_BODY], label: { x: 20, y: 62 } },
     { id: 'head', name: 'Rest of the threat’s head', points: 8, role: 'solid', shapes: [THREAT_HEAD], label: { x: -2, y: -87 } },
-    { id: 'threat', name: 'Rest of the threat’s body', points: 5, role: 'solid', shapes: [THREAT_BODY], label: { x: -48, y: 48 } },
+    { id: 'threat', name: 'Rest of the threat’s body', points: 5, role: 'solid', shapes: [THREAT_BODY], label: { x: -44, y: 48 } },
   ],
   decor: [],
-  // Where the arm leaves the threat's body the two are one figure: this covers the line between them.
-  patches: [{ role: 'solid', d: 'M-41 -10.2H-33.4V12.2H-41Z' }],
   // The blade, held up beside the friend's neck. Drawn only: a hit on it scores as whatever is under it.
-  decorFill: ['M23 -31L27 -52L33 -50L31 -29Z'],
+  decorFill: ['M22 -31L26 -52L32 -50L30 -29Z'],
 };
 
 // --- Five dots ---

@@ -525,7 +525,7 @@ so every target can be found and lined up the same way; what differs is the fram
 |---|---|---|
 | Rings | 180 mm square | Rings 10 to 1; Bullseye or Ring hunt (see Games) |
 | Deer | 184 × 244 mm, upright | Heart 10, lungs 8, elsewhere on the deer 3 (the antlers included), a miss 0 |
-| Rescue | 184 × 244 mm, upright | A marked spot on the threat (head, shoulder, elbow, hip) 10, the rest of the threat's head 8, the threat's arm across the friend 5, the rest of the threat's body 5, the friend −10, a miss 0 |
+| Rescue | 184 × 244 mm, upright | A marked spot on the threat (head, shoulder, elbow, hip) 10, the rest of the threat's head 8, the rest of the threat's arm 5, the rest of the threat's body 5, the friend −10, a miss 0 |
 | Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
 
 - **Choosing:** the target is picked at the top of the session screen (and on the print screen; it is one
@@ -533,7 +533,8 @@ so every target can be found and lined up the same way; what differs is the fram
   sheets apart. It can tell square from tall, and says so if the frame it sees is the wrong shape.
 - **Zones:** a tall target is a list of zones, front to back, each a set of shapes with points
   (`src/targets/zoneTargets.js`). A hit belongs to the first zone that contains it. On Rescue the threat's arm
-  is in front of the friend, and the friend in front of the threat's body. One description of each shape is
+  is in front of the friend, and the friend in front of the threat's body; the marked spots are in front of
+  everything. One description of each shape is
   used for the printed sheet, the picture on screen, the test pattern and the scoring, so they cannot disagree.
 - **A score can go below zero** on Rescue. Accuracy then reads 0%.
 - **Told apart without colour:** each zone prints its points as a number; the friend is white with hatching and
@@ -552,7 +553,9 @@ so every target can be found and lined up the same way; what differs is the fram
   militaristic". Gabriel asked for it (Nov 28) from a reference picture, and on Nov 29 asked for it to be
   closer to that picture: two figures from the chest up, the threat behind with one arm across the friend and
   a blade at the neck, and four marked spots on the threat. The friend carries no mark to aim at. The blade is
-  drawn only: a hit on it scores as whatever is under it.
+  drawn only: a hit on it scores as whatever is under it. A second redraw the same day gave the threat a real
+  arm (shoulder, an elbow out to the side, forearm across the friend) and a slim body beside the friend, in
+  place of one wide shape with an arm stuck on it.
 - **The deer's antlers count like the rest of the deer** (3 points). At first a hit on one was a miss; Gabriel
   asked for the change on Nov 29 after his first deer run. An antler is scored as the 3.2 mm line it is drawn
   as, so a hit in the gap between two tines is still a miss. A saved session keeps each hit's place and is

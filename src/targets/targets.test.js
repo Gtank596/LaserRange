@@ -115,9 +115,9 @@ describe('the rescue target', () => {
   it('takes points away for the friend and gives most for a marked spot on the threat', () => {
     expect(zoneAt(rescue, 20, -58)).toMatchObject({ id: 'friend', points: -10 });
     expect(zoneAt(rescue, -18, -78)).toMatchObject({ id: 'spot', points: 10 }); // head
-    expect(zoneAt(rescue, -57, -29)).toMatchObject({ id: 'spot', points: 10 }); // shoulder
-    expect(zoneAt(rescue, -62, 22)).toMatchObject({ id: 'spot', points: 10 }); // elbow
-    expect(zoneAt(rescue, -55, 74)).toMatchObject({ id: 'spot', points: 10 }); // hip
+    expect(zoneAt(rescue, -60, -28)).toMatchObject({ id: 'spot', points: 10 }); // shoulder
+    expect(zoneAt(rescue, -65, 14)).toMatchObject({ id: 'spot', points: 10 }); // elbow
+    expect(zoneAt(rescue, -44, 74)).toMatchObject({ id: 'spot', points: 10 }); // hip
     expect(zoneAt(rescue, -2, -87)).toMatchObject({ id: 'head', points: 8 });
     expect(zoneAt(rescue, -48, 48)).toMatchObject({ id: 'threat', points: 5 });
   });
@@ -129,13 +129,15 @@ describe('the rescue target', () => {
         const angle = (k / 16) * Math.PI * 2;
         const x = spot.cx + Math.cos(angle) * (spot.r + 1.5);
         const y = spot.cy + Math.sin(angle) * (spot.r + 1.5);
-        expect(['head', 'threat'], `just outside the spot at ${spot.cx}, ${spot.cy}`).toContain(zoneId(rescue, x, y));
+        expect(['head', 'threat', 'arm'], `just outside the spot at ${spot.cx}, ${spot.cy}`).toContain(zoneId(rescue, x, y));
       }
     }
   });
 
   it('puts the threat’s arm in front of the friend, and the friend in front of the threat', () => {
-    expect(zoneId(rescue, -8, -3)).toBe('arm');
+    expect(zoneId(rescue, -8, -3)).toBe('arm'); // the forearm, where it crosses the friend's chest
+    expect(zoneId(rescue, -70, -10)).toBe('arm'); // the upper arm
+    expect(zoneId(rescue, -68, 60)).toBeNull(); // below the elbow there is air beside the body, not more body
     expect(zoneId(rescue, 0, 60)).toBe('friend'); // the threat's body is behind here
     expect(zoneId(rescue, 3, -62)).toBe('friend'); // where the two heads overlap, the friend's is in front
   });
