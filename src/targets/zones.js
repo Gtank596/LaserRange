@@ -28,6 +28,9 @@ export const PRINT_PALETTE = {
   top: { fill: '#b9c0c5', stroke: '#222', width: 0.5 },
   good: { fill: '#cfd5d9', stroke: '#222', width: 0.4, dash: '2 1.2' },
   body: { fill: '#e2e6e9', stroke: '#333', width: 0.5 },
+  // The tone of the deer's heart, which a laser dot was seen on in one run (2026-11-29).
+  solid: { fill: '#b9c0c5', stroke: '#111', width: 0.7 },
+  spot: { fill: '#ffffff', stroke: '#000', width: 1 },
   avoid: { fill: '#ffffff', stroke: '#000', width: 1.1, hatch: '#8a9299' },
   decor: '#555',
   label: '#222',
@@ -38,6 +41,8 @@ export const SCREEN_PALETTE = {
   top: { fill: 'rgba(99, 212, 175, 0.55)', stroke: '#63d4af', width: 0.9 },
   good: { fill: 'rgba(99, 212, 175, 0.22)', stroke: '#63d4af', width: 0.7, dash: '2.4 1.6' },
   body: { fill: '#2c3f4c', stroke: '#6b7f8d', width: 0.8 },
+  solid: { fill: '#40596a', stroke: '#9fb3c0', width: 0.8 },
+  spot: { fill: '#63d4af', stroke: '#101820', width: 1 },
   avoid: { fill: '#1c2934', stroke: '#f3a65e', width: 1.3, hatch: 'rgba(243, 166, 94, 0.55)' },
   decor: '#6b7f8d',
   label: '#f5f8fa',
@@ -74,10 +79,16 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
   for (const d of target.decor ?? []) {
     parts.push(`<path d="${d}" fill="none" stroke="${palette.decor}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
+  for (const patch of target.patches ?? []) {
+    parts.push(`<path d="${patch.d}" fill="${(palette[patch.role] ?? palette.body).fill}" stroke="none"/>`);
+  }
+  for (const d of target.decorFill ?? []) {
+    parts.push(`<path d="${d}" fill="${palette.decor}" stroke="${palette === PRINT_PALETTE ? '#fff' : '#101820'}" stroke-width="0.8" stroke-linejoin="round"/>`);
+  }
   if (labels) {
     const text = target.zones
       .filter((zone) => zone.label)
-      .map((zone) => `<text x="${zone.label.x}" y="${zone.label.y}" text-anchor="middle" dominant-baseline="central">${signedPoints(zone.points)}</text>`)
+      .flatMap((zone) => [zone.label, ...(zone.moreLabels ?? [])].map((at) => `<text x="${at.x}" y="${at.y}" text-anchor="middle" dominant-baseline="central">${signedPoints(zone.points)}</text>`))
       .join('');
     // A light edge around each number keeps it readable on any fill.
     parts.push(`<g font-family="Arial, Helvetica, sans-serif" font-size="6.5" font-weight="700" fill="${palette.label}" stroke="${palette === PRINT_PALETTE ? '#fff' : '#101820'}" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">${text}</g>`);
@@ -96,7 +107,7 @@ export function zoneArtSvg(target, palette, { labels = true } = {}) {
  * @param {number} scale canvas pixels per millimetre
  */
 export function drawZoneArt(ctx, target, place, scale) {
-  const fills = { top: '#aab2b8', good: '#bcc3c8', body: '#c9cfd3', avoid: '#eef1f3' };
+  const fills = { top: '#aab2b8', good: '#bcc3c8', body: '#c9cfd3', solid: '#aab2b8', spot: '#eef1f3', avoid: '#eef1f3' };
   for (const zone of [...target.zones].reverse()) {
     ctx.beginPath();
     for (const shape of zone.shapes) traceShape(ctx, shape, place, scale);

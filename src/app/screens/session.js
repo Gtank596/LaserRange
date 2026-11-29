@@ -553,9 +553,10 @@ export function sessionScreen(root) {
       hit.targetY = round(place.y);
       // Judged from the rounded position, so reading the saved hit again gives the same answer.
       const judged = judgeHit({ x: hit.targetX, y: hit.targetY }, live.mapper.target, live.game);
-      hit.score = judged.ring;
-      if (live.game.id !== 'bullseye') hit.points = judged.points;
+      // The ring it landed on, for a ring target; the zone, for a target made of zones.
       if (live.game.id === 'zones') hit.zone = judged.zone;
+      else hit.score = judged.ring;
+      if (live.game.id !== 'bullseye') hit.points = judged.points;
       onGoal = judged.zone === 'on';
     }
     live.hits.push(hit);

@@ -12,6 +12,8 @@ import { smoothPoly } from './shapes.js';
 //   'top'    the best place to hit
 //   'good'   the next best
 //   'body'   the rest of the thing aimed at
+//   'solid'  a figure drawn in one darker tone
+//   'spot'   a small marked place to aim for, left white so a dot shows well on it
 //   'avoid'  something that must not be hit (it takes points away)
 // The role decides the fill and the outline pattern, and each zone carries its
 // points as a printed number, so zones are not told apart by colour alone.
@@ -71,28 +73,47 @@ const DEER = {
 };
 
 // --- Rescue: a threat behind someone who must not be hit ---
+//
+// Two figures from the chest up. The friend stands in front, a little right of
+// the middle. The threat is behind and to the left: the head shows beside the
+// friend's, the left shoulder, arm and hip show down the left side, and the
+// other arm reaches across the friend's chest, with a blade at the neck.
+// Four marked spots on the threat are the places to aim for.
 
-const FRIEND_HEAD = { type: 'circle', cx: 18, cy: -52, r: 24 };
-const FRIEND_TORSO = smoothPoly([[-30, 105, 1], [-30, 2], [-24, -16], [-4, -26], [18, -28], [40, -26], [60, -16], [66, 2], [66, 105, 1]]);
-const THREAT_HEAD = { type: 'circle', cx: -36, cy: -70, r: 23 };
-const THREAT_TORSO = smoothPoly([[-76, 105, 1], [-76, -16], [-70, -34], [-52, -44], [-36, -46], [-18, -44], [-2, -36], [4, -20], [4, 105, 1]]);
-// The threat's arm, reaching across in front.
-const THREAT_ARM = smoothPoly([[-76, -18], [-58, -26], [-50, -4], [-46, 6], [14, 6], [22, 14], [16, 26], [-52, 28], [-70, 22], [-76, 4]]);
+const FRIEND_HEAD = { type: 'ellipse', cx: 20, cy: -58, rx: 19, ry: 23 };
+const FRIEND_BODY = smoothPoly([
+  [10, -42, 1], [8, -31], [-8, -26], [-22, -19], [-30, -3], [-32, 30], [-32, 105, 1],
+  [72, 105, 1], [72, 30], [70, -3], [62, -19], [48, -26], [32, -31], [30, -42, 1],
+]);
+const THREAT_HEAD = { type: 'ellipse', cx: -10, cy: -76, rx: 18, ry: 21 };
+const THREAT_BODY = smoothPoly([
+  [-26, -60, 1], [-30, -51], [-46, -47], [-62, -41], [-70, -25], [-74, 6], [-73, 40], [-68, 72], [-66, 105, 1],
+  [10, 105, 1], [10, -50], [-2, -57, 1],
+]);
+// The arm that reaches across in front of the friend, ending in a fist at the friend's neck.
+const THREAT_ARM = smoothPoly([[-36, -11, 1], [-10, -15], [12, -23], [22, -32], [31, -29], [33, -20], [26, -9], [10, 3], [-12, 9], [-36, 13, 1]]);
+// The places to aim for on the threat: head, shoulder, elbow, hip.
+const THREAT_SPOTS = [[-18, -78], [-57, -29], [-62, 22], [-55, 74]].map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 7 }));
 
 const RESCUE = {
   ...TALL_FRAME,
   id: 'rescue',
   name: 'Rescue',
   kind: 'zones',
-  blurb: 'A threat behind someone you must not hit. Hitting the friend costs 10.',
+  blurb: 'A threat holding someone you must not hit. Hitting the friend costs 10.',
   maxPoints: 10,
   zones: [
-    { id: 'arm', name: 'Threat’s arm', points: 5, role: 'good', shapes: [THREAT_ARM], label: { x: -20, y: 17 } },
-    { id: 'friend', name: 'The friend', points: -10, role: 'avoid', shapes: [FRIEND_HEAD, FRIEND_TORSO], label: { x: 20, y: 62 } },
-    { id: 'head', name: 'Threat’s head', points: 10, role: 'top', shapes: [THREAT_HEAD], label: { x: -36, y: -70 } },
-    { id: 'threat', name: 'Threat’s body', points: 5, role: 'body', shapes: [THREAT_TORSO], label: { x: -54, y: 66 } },
+    { id: 'arm', name: 'Threat’s arm across the friend', points: 5, role: 'solid', shapes: [THREAT_ARM], label: { x: -8, y: -3 } },
+    { id: 'friend', name: 'The friend', points: -10, role: 'avoid', shapes: [FRIEND_HEAD, FRIEND_BODY], label: { x: 20, y: 62 } },
+    { id: 'spot', name: 'A marked spot on the threat', points: 10, role: 'spot', shapes: THREAT_SPOTS, label: { x: -18, y: -78 }, moreLabels: THREAT_SPOTS.slice(1).map((spot) => ({ x: spot.cx, y: spot.cy })) },
+    { id: 'head', name: 'Rest of the threat’s head', points: 8, role: 'solid', shapes: [THREAT_HEAD], label: { x: -2, y: -87 } },
+    { id: 'threat', name: 'Rest of the threat’s body', points: 5, role: 'solid', shapes: [THREAT_BODY], label: { x: -48, y: 48 } },
   ],
   decor: [],
+  // Where the arm leaves the threat's body the two are one figure: this covers the line between them.
+  patches: [{ role: 'solid', d: 'M-41 -10.2H-33.4V12.2H-41Z' }],
+  // The blade, held up beside the friend's neck. Drawn only: a hit on it scores as whatever is under it.
+  decorFill: ['M23 -31L27 -52L33 -50L31 -29Z'],
 };
 
 // --- Five dots ---

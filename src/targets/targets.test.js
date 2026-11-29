@@ -108,19 +108,32 @@ describe('the deer', () => {
 
 describe('the rescue target', () => {
   const rescue = getTarget('rescue');
-  it('takes points away for the friend and gives most for the threat’s head', () => {
-    expect(zoneAt(rescue, 18, -52)).toMatchObject({ id: 'friend', points: -10 });
-    expect(zoneAt(rescue, -36, -70)).toMatchObject({ id: 'head', points: 10 });
-    expect(zoneAt(rescue, -55, 60)).toMatchObject({ id: 'threat', points: 5 });
+  it('takes points away for the friend and gives most for a marked spot on the threat', () => {
+    expect(zoneAt(rescue, 20, -58)).toMatchObject({ id: 'friend', points: -10 });
+    expect(zoneAt(rescue, -18, -78)).toMatchObject({ id: 'spot', points: 10 }); // head
+    expect(zoneAt(rescue, -57, -29)).toMatchObject({ id: 'spot', points: 10 }); // shoulder
+    expect(zoneAt(rescue, -62, 22)).toMatchObject({ id: 'spot', points: 10 }); // elbow
+    expect(zoneAt(rescue, -55, 74)).toMatchObject({ id: 'spot', points: 10 }); // hip
+    expect(zoneAt(rescue, -2, -87)).toMatchObject({ id: 'head', points: 8 });
+    expect(zoneAt(rescue, -48, 48)).toMatchObject({ id: 'threat', points: 5 });
   });
 
-  it('puts the threat’s arm in front of the friend, and the friend in front of the threat’s body', () => {
-    expect(zoneId(rescue, 0, 16)).toBe('arm');
-    expect(zoneId(rescue, 0, 60)).toBe('friend');
+  it('keeps every marked spot wholly on the threat, clear of the friend', () => {
+    const spots = rescue.zones.find((zone) => zone.id === 'spot').shapes;
+    for (const spot of spots) {
+      for (let k = 0; k < 16; k++) {
+        const angle = (k / 16) * Math.PI * 2;
+        const x = spot.cx + Math.cos(angle) * (spot.r + 1.5);
+        const y = spot.cy + Math.sin(angle) * (spot.r + 1.5);
+        expect(['head', 'threat'], `just outside the spot at ${spot.cx}, ${spot.cy}`).toContain(zoneId(rescue, x, y));
+      }
+    }
   });
 
-  it('leaves a gap between the two heads', () => {
-    expect(zoneId(rescue, -9.5, -62)).toBeNull();
+  it('puts the threat’s arm in front of the friend, and the friend in front of the threat', () => {
+    expect(zoneId(rescue, -8, -3)).toBe('arm');
+    expect(zoneId(rescue, 0, 60)).toBe('friend'); // the threat's body is behind here
+    expect(zoneId(rescue, 3, -62)).toBe('friend'); // where the two heads overlap, the friend's is in front
   });
 });
 
@@ -151,14 +164,14 @@ describe('scoring a zone target', () => {
     expect(describeJudged(heart, null, deer)).toBe('Heart · 10 points');
     const miss = judgeHit(at(deer, -60, -60), deer, null);
     expect(describeJudged(miss, null, deer)).toBe('missed · 0 points');
-    const friend = judgeHit(at(rescue, 18, -52), rescue, null);
+    const friend = judgeHit(at(rescue, 20, -58), rescue, null);
     expect(describeJudged(friend, null, rescue)).toBe('The friend · −10 points');
   });
 
   it('adds up, counts by zone, and reads a total below zero as 0%', () => {
-    const totals = scoreGame([at(rescue, 18, -52), at(rescue, 18, -52), at(rescue, -36, -70), at(rescue, 80, 110)], rescue, null);
+    const totals = scoreGame([at(rescue, 20, -58), at(rescue, 20, -58), at(rescue, -18, -78), at(rescue, 80, 110)], rescue, null);
     expect(totals).toMatchObject({ hits: 4, score: -10, maxScore: 40, accuracyPct: 0, onTarget: 3, onGoal: null });
-    expect(totals.zoneCounts).toEqual({ friend: 2, head: 1, off: 1 });
+    expect(totals.zoneCounts).toEqual({ friend: 2, spot: 1, off: 1 });
   });
 
   it('gives a session its totals and its group size in millimetres on the paper', () => {

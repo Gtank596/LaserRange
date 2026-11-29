@@ -1568,11 +1568,13 @@ details.card[open] > summary {
   text-align: right;
 }
 
-.zone-list__row--top {
+.zone-list__row--top,
+.zone-list__row--spot {
   border-color: var(--accent);
 }
 
-.zone-list__row--top strong {
+.zone-list__row--top strong,
+.zone-list__row--spot strong {
   color: var(--accent);
 }
 
