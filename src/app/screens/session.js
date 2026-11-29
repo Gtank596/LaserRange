@@ -10,7 +10,7 @@ import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
 import { confidenceWord, DEFAULT_DETECTION_PARAMS, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
-import { callables, callAfter, callBanner, cleanGame, describeJudged, firstCall, gameLabel, GOAL_ZONES, goalMarkLabel, isOver, isStateful, judgeHit, saveGame, spokenLine } from '../../games/games.js';
+import { callables, callAfter, callBanner, cleanGame, describeJudged, firstCall, gameLabel, GOAL_ZONES, goalMarkLabel, isOver, isStateful, judgeHit, loadGame, saveGame, spokenLine } from '../../games/games.js';
 import { canShoot, cleanPlayers, hasEnd, HITS_EACH_CHOICES, matchAfterHit, matchRules, matchSetup, newMatch, passTurn, playerHeadline, savePlayers, TURN_CHOICES, turnLeft, turnLine } from '../../games/match.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
@@ -101,6 +101,8 @@ const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** di
 
 export function sessionScreen(root) {
   const options = appState.sessionOptions;
+  // The target may have been changed on the print screen since: play the game that belongs to it.
+  options.game = loadGame(undefined, getTarget(options.targetId));
   root.innerHTML = `
     <main class="screen">
       <header class="app-bar"><a class="back-link" href="#/">${icons.back}Home</a></header>
@@ -237,6 +239,8 @@ export function sessionScreen(root) {
     onChange: (targetId) => {
       options.targetId = targetId;
       saveTargetId(targetId);
+      // Each target has a game of its own: the one it was last played with, or its ordinary one.
+      options.game = loadGame(undefined, getTarget(targetId));
       renderSetup();
     },
   });
@@ -246,7 +250,7 @@ export function sessionScreen(root) {
     enabled: options.targetMode !== 'none',
     onChange: (game) => {
       options.game = game;
-      saveGame(game);
+      saveGame(game, undefined, getTarget(options.targetId));
       // The match is decided differently in a game with an end.
       renderPlayers();
     },

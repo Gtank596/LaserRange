@@ -2,10 +2,14 @@
 // sessions live in IndexedDB (sessions/store.js), not here.
 
 import { loadCalibration } from '../calibration/store.js';
-import { loadTargetId } from '../calibration/targets.js';
-import { loadGame } from '../games/games.js';
+import { getTarget, loadTargetId } from '../calibration/targets.js';
+import { carryOverGame, loadGame } from '../games/games.js';
 import { EVERYDAY_DETECTION } from './detectionOptions.js';
 import { loadPlayers } from '../games/match.js';
+
+// The target chosen last time, and the game that target was last played with.
+const startTarget = getTarget(loadTargetId());
+carryOverGame(startTarget);
 
 export const appState = {
   /**
@@ -28,11 +32,13 @@ export const appState = {
    * everyday ones otherwise (app/detectionOptions.js).
    * targetMode: 'auto' finds the printed target when the session starts,
    * 'saved' uses the corners placed by hand, 'none' counts hits without a target.
-   * game: which game the next session plays, and how it is set.
+   * game: which game the next session plays, and how it is set. Each target remembers its own
+   * (games/games.js), so this is the game of the target in targetId: the session screen reads it
+   * again whenever the target changes.
    * targetId: which printed target the session looks for.
    * players: one player or two, and how two take turns (games/match.js).
    * These three are also remembered on the device (games/games.js, calibration/targets.js, games/match.js).
    * @type {{ source: 'environment' | 'synthetic', wall: boolean, redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string, players: ReturnType<typeof loadPlayers> }}
    */
-  sessionOptions: { ...EVERYDAY_DETECTION, game: loadGame(), targetId: loadTargetId(), players: loadPlayers() },
+  sessionOptions: { ...EVERYDAY_DETECTION, game: loadGame(undefined, startTarget), targetId: startTarget.id, players: loadPlayers() },
 };

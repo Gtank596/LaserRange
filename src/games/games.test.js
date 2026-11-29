@@ -5,6 +5,7 @@ import { getTarget } from '../calibration/targets.js';
 import {
   availableGames,
   averageCallMs,
+  carryOverGame,
   callables,
   callAfter,
   callBanner,
@@ -155,8 +156,11 @@ describe('words', () => {
 describe('remembering the game', () => {
   const memory = () => {
     const items = new Map();
-    return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+    return { items, getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: (key) => items.delete(key) };
   };
+  const rings = getTarget('lr-10');
+  const figure = getTarget('silhouette');
+  const darts = getTarget('darts');
 
   it('starts on Bullseye and keeps what was chosen', () => {
     const storage = memory();
@@ -165,12 +169,51 @@ describe('remembering the game', () => {
     expect(loadGame(storage)).toEqual({ id: 'ring', ring: 3 });
   });
 
-  it('falls back to Bullseye for anything damaged, and says when it cannot store', () => {
+  it('keeps a game for each target: choosing Ring hunt on the rings does not choose it on the silhouette', () => {
     const storage = memory();
-    storage.setItem('laserrange.game.v1', 'oops');
+    saveGame({ id: 'ring', ring: 3 }, storage, rings);
+    expect(loadGame(storage, rings)).toEqual({ id: 'ring', ring: 3 });
+    expect(loadGame(storage, figure)).toEqual({ id: 'zones' }); // its ordinary game, though it can play Ring hunt
+    saveGame({ id: 'ring', ring: 11 }, storage, figure);
+    saveGame({ id: 'countdown', voice: false }, storage, darts);
+    expect(loadGame(storage, rings)).toEqual({ id: 'ring', ring: 3 });
+    expect(loadGame(storage, figure)).toEqual({ id: 'ring', ring: 11 });
+    expect(loadGame(storage, darts)).toEqual({ id: 'countdown', voice: false });
+    expect(loadGame(storage, getTarget('carnival'))).toEqual({ id: 'zones' });
+  });
+
+  it('carries the one choice kept before over to the target it was last used on, once', () => {
+    const storage = memory();
+    storage.setItem('laserrange.game.v1', JSON.stringify({ id: 'call', voice: false }));
+    carryOverGame(darts, storage);
+    expect(loadGame(storage, darts)).toEqual({ id: 'call', voice: false });
+    expect(loadGame(storage, rings)).toEqual({ id: 'bullseye' });
+    expect(storage.items.has('laserrange.game.v1')).toBe(false);
+    // Nothing left to carry: a later start changes nothing.
+    saveGame({ id: 'zones' }, storage, darts);
+    carryOverGame(darts, storage);
+    expect(loadGame(storage, darts)).toEqual({ id: 'zones' });
+  });
+
+  it('does not let an old choice replace ones already kept by target', () => {
+    const storage = memory();
+    saveGame({ id: 'ring', ring: 3 }, storage, rings);
+    storage.setItem('laserrange.game.v1', JSON.stringify({ id: 'bullseye' }));
+    carryOverGame(rings, storage);
+    expect(loadGame(storage, rings)).toEqual({ id: 'ring', ring: 3 });
+  });
+
+  it('falls back to the ordinary game for anything damaged, and says when it cannot store', () => {
+    const storage = memory();
+    storage.setItem('laserrange.games.v2', 'oops');
     expect(loadGame(storage)).toEqual({ id: 'bullseye' });
+    storage.setItem('laserrange.games.v2', '[1, 2]');
+    expect(loadGame(storage, darts)).toEqual({ id: 'zones' });
+    storage.setItem('laserrange.game.v1', 'oops');
+    expect(() => carryOverGame(darts, storage)).not.toThrow();
     expect(loadGame(null)).toEqual({ id: 'bullseye' });
     expect(saveGame(HUNT_5, null)).toBe(false);
+    expect(() => carryOverGame(darts, null)).not.toThrow();
   });
 });
 

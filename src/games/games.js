@@ -497,8 +497,15 @@ export function averageCallMs(hits, target, game) {
 }
 
 // --- remembering the choice on this device ---
+//
+// Each target remembers its own game, and how that game is set. Choosing Ring
+// hunt on the ring target says nothing about the silhouette, though both can
+// play it. (Until 2026-11-29 there was one choice for every target: it
+// followed whoever changed target, wherever the new target could play it.)
 
-const KEY = 'laserrange.game.v1';
+const KEY = 'laserrange.games.v2';
+/** The one choice for every target, as it was kept before. */
+const OLD_KEY = 'laserrange.game.v1';
 
 function defaultStorage() {
   try {
@@ -508,23 +515,44 @@ function defaultStorage() {
   }
 }
 
-/** The game chosen last time on this device, or Bullseye. */
-export function loadGame(storage = defaultStorage(), target = TEN_RING_TARGET) {
+/** Every target's remembered game, by the target's id. Empty when nothing is kept or it cannot be read. */
+function readChoices(storage) {
   try {
-    const raw = storage?.getItem(KEY);
-    return cleanGame(raw ? JSON.parse(raw) : null, target);
+    const kept = JSON.parse(storage?.getItem(KEY) ?? 'null');
+    return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {};
   } catch {
-    return cleanGame(null, target);
+    return {};
   }
 }
 
-/** Returns false when the browser would not store it (the choice still holds until the app is closed). */
-export function saveGame(game, storage = defaultStorage()) {
+/** The game chosen for this target last time on this device, or the target's ordinary one. */
+export function loadGame(storage = defaultStorage(), target = TEN_RING_TARGET) {
+  return cleanGame(readChoices(storage)[target.id], target);
+}
+
+/** Remembers the game for this target only. Returns false when the browser would not store it (the choice still holds until the app is closed). */
+export function saveGame(game, storage = defaultStorage(), target = TEN_RING_TARGET) {
   try {
     if (!storage) return false;
-    storage.setItem(KEY, JSON.stringify(cleanGame(game)));
+    storage.setItem(KEY, JSON.stringify({ ...readChoices(storage), [target.id]: cleanGame(game, target) }));
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Carries the one choice kept before over to the target it was last used on,
+ * once. Other targets start on their ordinary game.
+ * @param {object} target the target chosen on this device when the app starts
+ */
+export function carryOverGame(target, storage = defaultStorage()) {
+  try {
+    const old = storage?.getItem(OLD_KEY);
+    if (old === null || old === undefined) return;
+    if (storage.getItem(KEY) === null) saveGame(JSON.parse(old), storage, target);
+    storage.removeItem?.(OLD_KEY);
+  } catch {
+    // An old choice that cannot be read is not worth carrying over.
   }
 }

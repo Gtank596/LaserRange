@@ -783,7 +783,11 @@ arrangement. The target is still chosen in the app; the app finds that sheet amo
 
 A game is a way of scoring the same hits on the same target. It never changes what the camera detects or where
 a hit is placed: it takes the ring a hit landed on and decides what that is worth. The game is chosen at the
-top of the session screen and remembered on the device.
+top of the session screen and remembered on the device, **separately for each target**: the game a target was
+last played with, and how it was set (the ring picked, whether it speaks), comes back when that target is
+chosen again, and a target never played starts on its ordinary game. Until Nov 29 there was one choice for
+every target, so picking Ring hunt on the rings and then choosing the silhouette left Ring hunt picked there
+too; Gabriel found that and asked for them to be separate.
 
 - **Bullseye** is the ordinary one: the ring's own value, 10 in the centre down to 1.
 - **Ring hunt**: pick a ring, by tapping it on the target or with − and +. A hit on that ring scores 10, a hit

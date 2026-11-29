@@ -257,9 +257,15 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
     /** Draws the picker again as it is: for when the best so far may have changed. */
     refresh: () => render(),
     set(next, nextEnabled = active, nextTarget = target) {
+      const changedTarget = nextTarget !== target;
       target = nextTarget;
       current = cleanGame(next, target);
       active = nextEnabled;
+      if (changedTarget) {
+        // A ring picked on one target, or its voice setting, is not carried to another.
+        lastRing = current.id === 'ring' ? current.ring : null;
+        lastVoice = isStateful(current) ? current.voice : true;
+      }
       render();
     },
   };
