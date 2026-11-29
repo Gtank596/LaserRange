@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
 import { summarizeSession } from '../sessions/metrics.js';
-import { cleanGame, defaultRing, describeJudged, gameLabel, gameRules, judgeHit, loadGame, neighbourRings, saveGame, scoreGame } from './games.js';
+import { getTarget } from '../calibration/targets.js';
+import { availableGames, averageCallMs, callables, cleanGame, defaultRing, describeJudged, gameLabel, gameRules, judgeHit, loadGame, neighbourRings, pickCall, saveGame, scoreGame } from './games.js';
 
 const T = TEN_RING_TARGET;
 /** A point in the middle of a ring's band, straight to the right of the centre. */
@@ -142,5 +143,103 @@ describe('remembering the game', () => {
     expect(loadGame(storage)).toEqual({ id: 'bullseye' });
     expect(loadGame(null)).toEqual({ id: 'bullseye' });
     expect(saveGame(HUNT_5, null)).toBe(false);
+  });
+});
+
+describe('Called shot', () => {
+  const dots = getTarget('dots');
+  const rescue = getTarget('rescue');
+  const deer = getTarget('deer');
+  const CALL = { id: 'call' };
+  // Saved hits are in target units: millimetres over the target's unitMm.
+  const at = (target, xMm, yMm) => ({ x: xMm / target.unitMm, y: yMm / target.unitMm });
+
+  it('is offered on the ring target, Rescue and Five dots, and not on the deer', () => {
+    expect(availableGames(T)).toEqual(['bullseye', 'ring', 'call']);
+    expect(availableGames(dots)).toEqual(['zones', 'call']);
+    expect(availableGames(rescue)).toEqual(['zones', 'call']);
+    expect(availableGames(deer)).toEqual(['zones']);
+    expect(cleanGame(CALL, deer)).toEqual({ id: 'zones' });
+    expect(cleanGame(CALL, dots)).toEqual({ id: 'call', voice: true });
+    expect(cleanGame({ id: 'call', voice: false }, T)).toEqual({ id: 'call', voice: false });
+  });
+
+  it('can call every ring, every dot, and each marked spot on the threat', () => {
+    expect(callables(T).map((call) => call.name)).toEqual(['Ring 1', 'Ring 2', 'Ring 3', 'Ring 4', 'Ring 5', 'Ring 6', 'Ring 7', 'Ring 8', 'Ring 9', 'Ring 10']);
+    expect(callables(dots).map((call) => call.name)).toEqual(['Top left', 'Top right', 'Middle', 'Bottom left', 'Bottom right']);
+    expect(callables(rescue).map((call) => call.name)).toEqual(['Head', 'Shoulder', 'Elbow', 'Hip']);
+    expect(callables(deer)).toEqual([]);
+  });
+
+  it('never calls the same spot twice running', () => {
+    let previous = null;
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const seen = new Set();
+    for (let i = 0; i < 200; i++) {
+      const call = pickCall(dots, previous, random);
+      expect(call.id).not.toBe(previous);
+      seen.add(call.id);
+      previous = call.id;
+    }
+    expect(seen.size).toBe(5);
+    expect(pickCall(dots, null, () => 0.999999).id).toBe('dot-5');
+    expect(pickCall(deer)).toBeNull();
+  });
+
+  it('gives 10 for the called ring and nothing for any other', () => {
+    expect(judgeHit(onRing(7), T, CALL, 'ring-7')).toMatchObject({ ring: 7, zone: 'called', points: 10, max: 10 });
+    expect(judgeHit(onRing(6), T, CALL, 'ring-7')).toMatchObject({ ring: 6, zone: 'wrong', points: 0 });
+    expect(judgeHit({ x: 0, y: 0 }, T, CALL, 'ring-7')).toMatchObject({ zone: 'wrong', points: 0 }); // the centre is no better
+    expect(judgeHit(OFF, T, CALL, 'ring-7')).toMatchObject({ zone: 'off', points: 0 });
+  });
+
+  it('gives 10 anywhere in the called dot, and nothing in another dot', () => {
+    // dot-1 is top left, centred 45 mm left and 70 mm up, 22 mm in radius.
+    expect(judgeHit(at(dots, -45, -70), dots, CALL, 'dot-1')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(at(dots, -45, -50), dots, CALL, 'dot-1')).toMatchObject({ zone: 'called', points: 10 }); // near its edge
+    expect(judgeHit(at(dots, 45, -70), dots, CALL, 'dot-1')).toMatchObject({ zone: 'wrong', points: 0 });
+    expect(judgeHit(at(dots, 0, -35), dots, CALL, 'dot-1')).toMatchObject({ zone: 'off', points: 0 });
+  });
+
+  it('still takes points away for the friend on Rescue, whatever was called', () => {
+    expect(judgeHit(at(rescue, -18, -78), rescue, CALL, 'spot-1')).toMatchObject({ zone: 'called', points: 10 });
+    expect(judgeHit(at(rescue, -18, -78), rescue, CALL, 'spot-4')).toMatchObject({ zone: 'wrong', points: 0 }); // the head spot when the hip was called
+    expect(judgeHit(at(rescue, 20, -58), rescue, CALL, 'spot-1')).toMatchObject({ zone: 'friend', points: -10 });
+  });
+
+  it('adds up a run of calls and counts the ones hit', () => {
+    const run = [
+      { ...onRing(7), call: 'ring-7' },
+      { ...onRing(3), call: 'ring-2' },
+      { ...onRing(2), call: 'ring-2' },
+      { ...OFF, call: 'ring-9' },
+    ];
+    expect(scoreGame(run, T, CALL)).toMatchObject({ hits: 4, score: 20, maxScore: 40, accuracyPct: 50, onGoal: 2, onTarget: 3 });
+  });
+
+  it('works out the average time from one call being hit to the next', () => {
+    const hit = (tMs, ring, call) => ({ tMs, targetX: onRing(ring).x, targetY: 0, call });
+    const hits = [hit(3000, 7, 'ring-7'), hit(4000, 5, 'ring-2'), hit(6000, 2, 'ring-2'), hit(10000, 9, 'ring-9')];
+    // Calls hit at 3 s, 6 s and 10 s: two gaps, 7 s in all.
+    expect(averageCallMs(hits, T, CALL)).toBe(3500);
+    expect(averageCallMs(hits.slice(0, 2), T, CALL)).toBeNull();
+    expect(averageCallMs(hits, T, { id: 'bullseye' })).toBeNull();
+    expect(summarizeSession({ hits, scored: true, targetId: 'lr-10', game: CALL })).toMatchObject({ score: 30, onGoal: 3, avgCallMs: 3500 });
+  });
+
+  it('names the game and states its rules', () => {
+    expect(gameLabel(CALL, T)).toBe('Called shot');
+    expect(gameLabel(CALL, dots)).toBe('Five dots · Called shot');
+    expect(gameRules(CALL, T)).toBe('The app calls a ring. 10 points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit.');
+    expect(gameRules(CALL, rescue)).toBe('The app calls a spot. 10 points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit. The friend still costs 10.');
+  });
+
+  it('describes a hit', () => {
+    expect(describeJudged(judgeHit(onRing(7), T, CALL, 'ring-7'), CALL, T)).toBe('Ring 7, as called · 10 points');
+    expect(describeJudged(judgeHit(onRing(6), T, CALL, 'ring-7'), CALL, T)).toBe('Ring 6, not the one called · 0 points');
+    expect(describeJudged(judgeHit(OFF, T, CALL, 'ring-7'), CALL, T)).toBe('missed · 0 points');
+    expect(describeJudged(judgeHit(at(rescue, 20, -58), rescue, CALL, 'spot-1'), CALL, rescue)).toBe('The friend · −10 points');
+    expect(describeJudged(judgeHit(at(dots, 0, 0), dots, CALL, 'dot-3'), CALL, dots)).toBe('Middle, as called · 10 points');
   });
 });

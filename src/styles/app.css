@@ -1586,3 +1586,107 @@ details.card[open] > summary {
 .zone-list__row--avoid strong {
   color: var(--hit);
 }
+
+/* ---------- Called shot ---------- */
+
+/* The call: big enough to read from a step back. */
+.call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: rgba(99, 212, 175, 0.12);
+  text-align: center;
+}
+
+.call__label {
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.call__name {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.call.is-new {
+  animation: call-new 700ms ease-out;
+}
+
+@keyframes call-new {
+  0% {
+    background: rgba(99, 212, 175, 0.6);
+    transform: scale(1.04);
+  }
+  100% {
+    background: rgba(99, 212, 175, 0.12);
+    transform: scale(1);
+  }
+}
+
+/* The called spot on a zone target: a bright edge that breathes. */
+.target__call {
+  fill: rgba(99, 212, 175, 0.35);
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  animation: call-breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes call-breathe {
+  from {
+    stroke-opacity: 1;
+    fill-opacity: 1;
+  }
+  to {
+    stroke-opacity: 0.45;
+    fill-opacity: 0.45;
+  }
+}
+
+.glyph__band--thin {
+  stroke-width: 1.6;
+}
+
+.call-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.call-list span {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call.is-new,
+  .target__call {
+    animation: none;
+  }
+}

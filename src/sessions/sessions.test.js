@@ -46,7 +46,7 @@ describe('summarizeSession', () => {
 
   it('claims no score, accuracy or group size for a session without a calibration', () => {
     const summary = summarizeSession(session({ scored: false, targetId: null, hits: [{ tMs: 0, x: 0.2, y: 0.3, confidence: 1, frames: 1 }] }));
-    expect(summary).toEqual({ hits: 1, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, game: null });
+    expect(summary).toEqual({ hits: 1, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, avgCallMs: null, game: null });
   });
 
   it('handles a scored session with no hits', () => {

@@ -126,6 +126,8 @@ const RESCUE = {
     { id: 'head', name: 'Rest of the threat’s head', points: 8, role: 'solid', shapes: [THREAT_HEAD], label: { x: -2, y: -87 } },
     { id: 'threat', name: 'Rest of the threat’s body', points: 5, role: 'solid', shapes: [THREAT_BODY], label: { x: -44, y: 48 } },
   ],
+  // What Called shot can call: the four marked spots.
+  calls: ['Head', 'Shoulder', 'Elbow', 'Hip'].map((name, i) => ({ id: `spot-${i + 1}`, name, shape: THREAT_SPOTS[i] })),
   decor: [],
   // The blade: from the fist up to a point at the side of the friend's neck, with a straight back and a
   // curved edge. Drawn only: a hit on it scores as whatever is under it.
@@ -147,6 +149,12 @@ const DOTS = {
     { id: 'centre', name: 'Middle of a dot', points: 10, role: 'top', shapes: DOT_CENTRES.map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 9 })), label: { x: 0, y: 0 } },
     { id: 'dot', name: 'Rest of a dot', points: 6, role: 'body', shapes: DOT_CENTRES.map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 22 })), label: { x: 0, y: 15.5 } },
   ],
+  // What Called shot can call: each whole dot.
+  calls: ['Top left', 'Top right', 'Middle', 'Bottom left', 'Bottom right'].map((name, i) => ({
+    id: `dot-${i + 1}`,
+    name,
+    shape: { type: 'circle', cx: DOT_CENTRES[i][0], cy: DOT_CENTRES[i][1], r: 22 },
+  })),
   decor: [],
 };
 

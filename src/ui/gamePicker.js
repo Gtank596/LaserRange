@@ -1,5 +1,5 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
-import { cleanGame, GAMES, neighbourRings, RING_HUNT_POINTS } from '../games/games.js';
+import { availableGames, callables, CALL_POINTS, cleanGame, GAMES, neighbourRings, RING_HUNT_POINTS } from '../games/games.js';
 import { signedPoints } from '../targets/zones.js';
 import { icons } from './icons.js';
 import { ringBand, ringBandPath } from './targetOverlay.js';
@@ -15,6 +15,8 @@ import { ringBand, ringBandPath } from './targetOverlay.js';
 const GLYPHS = {
   bullseye: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6" class="glyph__ring"/><circle r="2.6" class="glyph__goal"/></svg>`,
   ring: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" class="glyph__ring"/><circle r="6.2" class="glyph__band"/><circle r="2" class="glyph__ring"/></svg>`,
+  zones: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="4" class="glyph__ring"/><circle cx="-2" cy="1" r="4" class="glyph__goal"/></svg>`,
+  call: `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle cx="-6" cy="-5" r="3" class="glyph__ring"/><circle cx="6" cy="-5" r="3" class="glyph__ring"/><circle cx="-6" cy="6" r="3" class="glyph__ring"/><circle cx="6" cy="6" r="3.4" class="glyph__goal"/><circle cx="6" cy="6" r="6" class="glyph__band glyph__band--thin"/></svg>`,
 };
 
 /** The target with one ring picked. Every ring carries its number. */
@@ -33,7 +35,24 @@ function ringPickerSvg(ring, target) {
   return `<svg class="pick__target" viewBox="-104 -104 208 208" role="img" aria-label="Target with ring ${ring} picked. Tap a ring to pick it.">${bands.join('')}${numbers.join('')}</svg>`;
 }
 
-/** For a target made of zones there is no game to choose: show what each zone is worth. */
+/** Called shot's settings: what it will call, what a hit is worth, and whether to say each call. */
+function callHtml(game, target) {
+  const names = target.kind === 'zones' ? callables(target).map((call) => call.name).join(', ') : `any ring, 1 to ${target.ringCount}`;
+  const avoid = (target.zones ?? []).filter((zone) => zone.points < 0);
+  return `
+    <div class="pick">
+      <p class="call-list"><span>It will call</span><strong>${names}</strong></p>
+      <ul class="pick__points" aria-label="Points">
+        <li><strong>${CALL_POINTS}</strong>the ${target.kind === 'zones' ? 'spot' : 'ring'} called</li>
+        <li><strong>0</strong>anywhere else</li>
+        ${avoid.map((zone) => `<li><strong>${signedPoints(zone.points)}</strong>${zone.name.toLowerCase()}</li>`).join('')}
+      </ul>
+      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each call out loud</span></label>
+      <p class="fine-print">The call is shown on screen and stays until it is hit; then the next one comes, never the same twice running. Saying it out loud has not been tried on the iPhone yet: turn the sound up, and if nothing is heard the game still works from the screen.</p>
+    </div>`;
+}
+
+/** What each zone of a target is worth, for the ordinary game on a target made of zones. */
 function zonesHtml(target, enabled) {
   const rows = target.zones
     .slice()
@@ -47,8 +66,11 @@ function zonesHtml(target, enabled) {
 }
 
 function html(game, target, enabled) {
-  if (target.kind === 'zones') return zonesHtml(target, enabled);
-  const tiles = Object.values(GAMES)
+  const ids = availableGames(target);
+  // A target with one game (the deer) has nothing to choose: just show its scoring.
+  if (ids.length === 1) return zonesHtml(target, enabled);
+  const tiles = ids
+    .map((id) => GAMES[id])
     .map((item) => {
       const on = item.id === game.id;
       return `
@@ -78,7 +100,11 @@ function html(game, target, enabled) {
         </ul>
         <p class="fine-print">Tap a ring on the target, or use − and +. A hit off the target scores 0.</p>
       </div>`
-      : '';
+      : game.id === 'call'
+        ? callHtml(game, target)
+        : game.id === 'zones'
+          ? zonesHtml(target, true)
+          : '';
 
   return `
     <div class="game-tiles" role="radiogroup" aria-label="Game">${tiles}</div>
@@ -101,6 +127,8 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
   let active = enabled;
   /** The ring last picked, kept while Bullseye is selected so switching back does not lose it. */
   let lastRing = current.id === 'ring' ? current.ring : null;
+  /** Whether Called shot speaks, kept the same way. */
+  let lastVoice = current.id === 'call' ? current.voice : true;
 
   const render = () => {
     container.innerHTML = html(current, target, active);
@@ -109,6 +137,7 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
   const choose = (next) => {
     current = cleanGame(next, target);
     if (current.id === 'ring') lastRing = current.ring;
+    if (current.id === 'call') lastVoice = current.voice;
     render();
     onChange(current);
   };
@@ -118,7 +147,7 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
     const tile = el.closest('[data-game]');
     if (tile) {
       const id = tile.getAttribute('data-game');
-      if (id !== current.id) choose(id === 'ring' ? { id, ring: lastRing ?? undefined } : { id });
+      if (id !== current.id) choose(id === 'ring' ? { id, ring: lastRing ?? undefined } : id === 'call' ? { id, voice: lastVoice } : { id });
       // Rendering replaced the tile: put the focus back on the one now selected.
       container.querySelector(`[data-game="${id}"]`)?.focus();
       return;
@@ -139,6 +168,14 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
       const half = box.width / 2;
       const r = Math.hypot(event.clientX - (box.left + half), event.clientY - (box.top + box.height / 2)) / (half * (100 / 104));
       if (r <= 1) choose({ id: 'ring', ring: target.ringCount - Math.min(target.ringCount - 1, Math.floor(r * target.ringCount)) });
+    }
+  });
+
+  container.addEventListener('change', (event) => {
+    const box = /** @type {HTMLInputElement} */ (event.target);
+    if (box.matches?.('[data-voice]') && current.id === 'call') {
+      choose({ id: 'call', voice: box.checked });
+      container.querySelector('[data-voice]')?.focus();
     }
   });
 

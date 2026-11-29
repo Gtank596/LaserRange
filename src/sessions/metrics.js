@@ -1,4 +1,4 @@
-import { cleanGame, scoreGame } from '../games/games.js';
+import { averageCallMs, cleanGame, scoreGame } from '../games/games.js';
 import { safePrintScale } from '../calibration/printScale.js';
 import { getTarget } from '../calibration/targets.js';
 
@@ -20,6 +20,7 @@ import { getTarget } from '../calibration/targets.js';
  * @property {number} [score]    the ring it landed on (its Bullseye value), 0 when outside the rings (scored sessions only)
  * @property {number} [points]   what the hit was worth in the session's game, when that is not Bullseye
  * @property {string} [zone]     on a target made of zones: the zone it landed in, or 'off'
+ * @property {string} [call]     in Called shot: the id of the spot being called when the hit landed
  * @property {number} confidence 0-1 signal strength (a rough level, not a probability)
  * @property {number} frames     video frames the flash was seen in
  * @property {number} [durationMs]  from the first frame the flash was seen in to the last (absent before 2026-11-28)
@@ -76,10 +77,10 @@ export function groupSizeMm(hits, target, printScale = 1) {
  */
 export function summarizeSession({ hits, scored, targetId, printScale, game }) {
   if (!scored) {
-    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, game: null };
+    return { hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null, avgCallMs: null, game: null };
   }
   const target = getTarget(targetId ?? undefined);
-  const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY }));
+  const points = hits.map((hit) => ({ x: hit.targetX, y: hit.targetY, call: hit.call }));
   // A session saved before games existed has no game: that is Bullseye.
   const rules = cleanGame(game, target);
   const totals = scoreGame(points, target, rules);
@@ -96,6 +97,8 @@ export function summarizeSession({ hits, scored, targetId, printScale, game }) {
     zoneCounts: totals.zoneCounts,
     /** Hits on the chosen ring, in a game that has one; null otherwise. */
     onGoal: totals.onGoal,
+    /** Called shot: average time from one call being hit to the next, ms; null otherwise or with too few. */
+    avgCallMs: averageCallMs(hits, target, rules),
     /** The game the totals were worked out for. */
     game: rules,
   };

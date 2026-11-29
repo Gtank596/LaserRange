@@ -46,6 +46,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
 | Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser. **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
+| Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **Not run on the phone. Whether the iPhone says the calls out loud at all has not been tried** |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
@@ -594,6 +595,21 @@ top of the session screen and remembered on the device.
   on a ring next to it 5, anywhere else on the target 3, and off the target 0. The centre is worth only 3
   unless it is the ring picked or next to it. The target shows the picked ring filled in; a hit on it is drawn
   as a diamond, and the third headline number is the count of hits on the ring.
+- **Called shot** (Rings, Rescue, Five dots): the app calls one spot at a time, at random and never the same
+  one twice running: any ring on the ring target, one of the four marked spots on Rescue (head, shoulder,
+  elbow, hip), or one of the five dots. The call is shown in large letters, picked out on the target, and said
+  out loud. A hit on the called spot scores 10 and brings the next call. A hit anywhere else scores 0 and the
+  call stays; on Rescue the friend still costs 10. On Five dots anywhere in the called dot counts. The third
+  headline number is the count of calls hit, and Details gives the average time from one call being hit to
+  the next. The deer has no Called shot: it has nothing to call but its heart and lungs.
+- Each hit in Called shot saves what was being called when it landed (`call`), so the session can be scored
+  again when it is read, like any other. The game setting saves whether calls were spoken
+  (`game: { id: 'call', voice: true }`).
+- **The spoken call** uses the browser's own speech, so nothing is downloaded or sent. Browsers only let a page
+  speak after a tap, so the tap on Start session says a silent word first. **Whether that is enough on the
+  iPhone, in Safari or the home-screen app, has not been tried.** If nothing is said the game still works from
+  the screen, and the spoken call can be switched off under the game.
+- On a zone target the ordinary game is called Free aim in the picker.
 - A ring is named by its Bullseye value: "ring 5" is the ring that scores 5 in Bullseye. On the printed sheet
   each ring is 8 mm wide.
 - A saved session keeps its game and how it was set (`game: { id: 'ring', ring: 5 }`), and each hit keeps its
@@ -722,6 +738,7 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
+- **Speech on the iPhone.** Called shot's spoken calls have only been checked in a desktop browser.
 - **The tall targets on paper.** Deer has been run once; Rescue and Five dots only on the test pattern (see
   Targets).
 - **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. In one run of
@@ -741,7 +758,7 @@ public/                 manifest and icons (PNG icons generated by scripts/make-
 scripts/make-icons.mjs  dependency-free icon generator: npm run icons
 src/
   main.js               entry: routes -> screens
-  app/                  router, shared state, build label, wake lock, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
+  app/                  router, shared state, build label, wake lock, speech for Called shot, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
   games/                games: what a hit is worth under each game's rules, and the remembered choice

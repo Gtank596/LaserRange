@@ -9,7 +9,7 @@ import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
 import { confidenceWord, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
-import { cleanGame, describeJudged, gameLabel, judgeHit, saveGame } from '../../games/games.js';
+import { availableGames, cleanGame, describeJudged, gameLabel, judgeHit, pickCall, saveGame } from '../../games/games.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
 import { createSkipCounter } from '../../sessions/skips.js';
@@ -21,6 +21,7 @@ import { mountTargetPicker } from '../../ui/targetPicker.js';
 import { targetLegend, targetOverlaySvg } from '../../ui/targetOverlay.js';
 import { BUILD_ID } from '../build.js';
 import { appState } from '../state.js';
+import { createVoice } from '../voice.js';
 import { keepAwake } from '../wakeLock.js';
 
 // A live session: find the printed target, watch the video, count each flash
@@ -142,6 +143,10 @@ export function sessionScreen(root) {
           <div class="stat"><span class="stat__value" id="s-score">–</span><span class="stat__label">Score</span></div>
           <div class="stat"><span class="stat__value" id="s-time">0:00</span><span class="stat__label">Time</span></div>
         </section>
+        <div class="call" id="s-call" hidden aria-live="assertive">
+          <span class="call__label">Hit</span>
+          <strong class="call__name" id="s-call-name"></strong>
+        </div>
         <p class="goal-line" id="s-goal" hidden></p>
         <p class="scene" id="s-scene"></p>
         <p class="last-hit" id="s-last" aria-live="polite">No hits yet.</p>
@@ -214,6 +219,9 @@ export function sessionScreen(root) {
 
   // --- setup ---------------------------------------------------------------
 
+  // Speaks the calls in Called shot (see app/voice.js).
+  const voice = createVoice();
+
   // The game is chosen here and remembered on the device for next time.
   mountTargetPicker($('#s-targets'), {
     targetId: options.targetId,
@@ -240,7 +248,7 @@ export function sessionScreen(root) {
     $('#s-target-mode').value = options.targetMode;
     const target = getTarget(options.targetId);
     picker.set(options.game, options.targetMode !== 'none', target);
-    $('#s-game-title').textContent = target.kind === 'zones' ? 'Scoring' : 'Game';
+    $('#s-game-title').textContent = availableGames(target).length > 1 ? 'Game' : 'Scoring';
     const saved = appState.calibration;
     const item = $('#s-cal');
     item.className = '';
@@ -350,6 +358,8 @@ export function sessionScreen(root) {
   async function start() {
     if (live || finding || starting) return;
     readOptions();
+    // A browser only lets a page speak if it first does so from a tap. This is that tap.
+    if (cleanGame(options.game, getTarget(options.targetId)).id === 'call' && options.game.voice !== false) voice.prime();
     starting = true;
     finished = null;
     show('live');
@@ -415,12 +425,14 @@ export function sessionScreen(root) {
     // A game needs the target: without one, hits are only counted.
     const game = scored ? cleanGame(chosenGame, mapper.target) : null;
     const goalRing = game?.id === 'ring' ? game.ring : null;
+    const calling = game?.id === 'call';
     $('#s-target-card').hidden = !scored;
     $('#s-target-tag').hidden = source !== 'synthetic';
     $('#s-game-tag').hidden = !game || game.id === 'bullseye';
     $('#s-game-tag').textContent = game ? gameLabel(game, mapper.target) : '';
-    $('#s-legend').innerHTML = targetLegend({ goalRing });
-    $('#s-goal').hidden = !goalRing;
+    $('#s-legend').innerHTML = targetLegend({ goalRing, goalLabel: calling ? 'Called and hit' : null });
+    $('#s-goal').hidden = !(goalRing || calling);
+    $('#s-call').hidden = !calling;
     $('#s-preview').classList.toggle('preview--compact', scored);
     $('#s-hits').textContent = '0';
     $('#s-last').textContent = 'No hits yet.';
@@ -438,6 +450,8 @@ export function sessionScreen(root) {
       scored,
       // The game being played, as set when the session began (null without a target).
       game,
+      // Called shot: the spot being called now (see games/games.js callables).
+      call: null,
       // How big the sheet printed, from the bar measurement entered on the print screen (1 if none).
       printScale: scored ? loadPrintScale() : 1,
       hits: [],
@@ -477,6 +491,7 @@ export function sessionScreen(root) {
       }),
       timer: window.setInterval(renderLive, UI_REFRESH_MS),
     };
+    if (calling) nextCall();
     showRunning();
     renderPauseButton();
     $('#s-awake').textContent = '';
@@ -490,6 +505,18 @@ export function sessionScreen(root) {
         ? 'The screen is being kept awake for this session.'
         : 'This browser would not keep the screen awake. If the phone locks, the session ends: touch the screen now and then, or lengthen Auto-Lock in the phone’s settings.';
     });
+  }
+
+  /** Called shot: picks the next spot, shows it, and says it. */
+  function nextCall() {
+    live.call = pickCall(live.mapper.target, live.call?.id ?? null);
+    if (!live.call) return;
+    $('#s-call-name').textContent = live.call.name;
+    const box = $('#s-call');
+    box.classList.remove('is-new');
+    void box.offsetWidth;
+    box.classList.add('is-new');
+    if (live.game.voice) voice.say(live.call.name);
   }
 
   function showRunning() {
@@ -552,14 +579,18 @@ export function sessionScreen(root) {
       hit.targetX = round(place.x);
       hit.targetY = round(place.y);
       // Judged from the rounded position, so reading the saved hit again gives the same answer.
-      const judged = judgeHit({ x: hit.targetX, y: hit.targetY }, live.mapper.target, live.game);
+      const judged = judgeHit({ x: hit.targetX, y: hit.targetY }, live.mapper.target, live.game, live.call?.id);
       // The ring it landed on, for a ring target; the zone, for a target made of zones.
-      if (live.game.id === 'zones') hit.zone = judged.zone;
+      if (live.mapper.target.kind === 'zones') hit.zone = judged.zone;
       else hit.score = judged.ring;
       if (live.game.id !== 'bullseye') hit.points = judged.points;
-      onGoal = judged.zone === 'on';
+      // What was being called when it landed, so the session can be scored again later.
+      if (live.call) hit.call = live.call.id;
+      onGoal = judged.zone === 'on' || judged.zone === 'called';
     }
     live.hits.push(hit);
+    // The called spot was hit: on to the next one.
+    if (onGoal && live.call) nextCall();
     if (onGoal) {
       // A hit on the chosen ring gets its own flourish.
       const goal = $('#s-goal');
@@ -597,21 +628,27 @@ export function sessionScreen(root) {
     const last = live.hits[live.hits.length - 1];
     if (last) {
       const where = live.scored
-        ? describeJudged(judgeHit({ x: last.targetX, y: last.targetY }, live.mapper.target, live.game), live.game, live.mapper.target)
+        ? describeJudged(judgeHit({ x: last.targetX, y: last.targetY }, live.mapper.target, live.game, last.call), live.game, live.mapper.target)
         : 'counted';
       $('#s-last').textContent = `Hit ${live.hits.length}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
     }
     if (summary.game?.id === 'ring') {
       $('#s-goal').innerHTML = `${icons.target}<span>On ring ${summary.game.ring}: <strong>${summary.onGoal}</strong> of ${summary.hits}</span>`;
     }
+    if (summary.game?.id === 'call') {
+      $('#s-goal').innerHTML = `${icons.target}<span>Calls hit: <strong>${summary.onGoal}</strong></span>`;
+    }
 
     if (live.scored) {
       const { points, goalRing } = targetPoints(draftRecord());
+      // In Called shot the spot being called is picked out: a ring's band, or a shape on a zone target.
+      const calledRing = live.call?.ring ?? null;
       $('#s-target').innerHTML = targetOverlaySvg({
         hits: points,
         target: live.mapper.target,
-        goalRing,
-        label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} so far${goalRing ? `, ring ${goalRing} picked out` : ''}`,
+        goalRing: goalRing ?? calledRing,
+        callShape: live.call?.shape ?? null,
+        label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} so far${goalRing ? `, ring ${goalRing} picked out` : ''}${live.call ? `, ${live.call.name} called` : ''}`,
       });
     }
     drawOverlay();
@@ -667,6 +704,7 @@ export function sessionScreen(root) {
     live = null;
     session.video.stop();
     session.wake?.release();
+    voice.stop();
 
     const endedAt = new Date();
     const now = performance.now();

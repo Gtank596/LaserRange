@@ -49,7 +49,9 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
   const third =
     summary.game?.id === 'ring'
       ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">On ring ${summary.game.ring}</span></div>`
-      : `<div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>`;
+      : summary.game?.id === 'call'
+        ? `<div class="stat stat--goal"><span class="stat__value">${summary.onGoal}</span><span class="stat__label">Calls hit</span></div>`
+        : `<div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>`;
   return `
     <section class="stats" aria-label="${label}">
       <div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Hits</span></div>
@@ -70,10 +72,12 @@ export function targetPoints(session) {
     points: inView.map((hit) => ({
       x: hit.targetX,
       y: hit.targetY,
-      onGoal: game?.id === 'ring' && judgeHit({ x: hit.targetX, y: hit.targetY }, target, game).zone === 'on',
+      onGoal: ['on', 'called'].includes(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call).zone),
     })),
     outside: session.hits.length - inView.length,
     goalRing: game?.id === 'ring' ? game.ring : null,
+    // What the diamond marker means, when it is not "on the chosen ring".
+    goalLabel: game?.id === 'call' ? 'Called and hit' : null,
   };
 }
 
@@ -87,12 +91,12 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
       </section>`;
   }
   const target = getTarget(session.targetId ?? undefined);
-  const { points, outside, goalRing } = targetPoints(session);
+  const { points, outside, goalRing, goalLabel } = targetPoints(session);
   return `
     <section class="card">
       <div class="card__head"><h2 class="card__title">${title}</h2>${sessionTagsHtml(session)}</div>
       ${targetOverlaySvg({ hits: points, target, goalRing, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
-      ${targetLegend({ goalRing })}
+      ${targetLegend({ goalRing, goalLabel })}
       ${outside ? `<p class="fine-print">${outside} hit${outside === 1 ? '' : 's'} landed outside the rings and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
     </section>`;
 }
@@ -102,6 +106,16 @@ function zoneCountsText(summary, target) {
   const parts = target.zones.filter((zone) => summary.zoneCounts[zone.id]).map((zone) => `${zone.name} ${summary.zoneCounts[zone.id]}`);
   if (summary.zoneCounts.off) parts.push(`Missed ${summary.zoneCounts.off}`);
   return parts.join(' · ') || 'no hits';
+}
+
+/** Called shot: the hits that were not on the call. "2 on the target but not the one called · 1 missed". */
+function callMissesText(summary, target) {
+  const counts = summary.zoneCounts;
+  const parts = [];
+  if (counts.wrong) parts.push(`${counts.wrong} on the target but not the one called`);
+  for (const zone of target.zones ?? []) if (zone.points < 0 && counts[zone.id]) parts.push(`${counts[zone.id]} on ${zone.name.toLowerCase()}`);
+  if (counts.off) parts.push(`${counts.off} missed`);
+  return parts.join(' · ') || 'none';
 }
 
 /** What the millimetre figure rests on: an entered bar measurement, or the assumption of a full-size print. */
@@ -119,7 +133,7 @@ function hitRowsHtml(session) {
   return session.hits
     .map((hit, i) => {
       const where = session.scored
-        ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game), game, target))
+        ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call), game, target))
         : `${Math.round(hit.x * 100)}% across, ${Math.round(hit.y * 100)}% down`;
       return `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td><td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>`;
     })
@@ -156,13 +170,21 @@ export function sessionSummaryHtml(session) {
         <div class="metric"><dt>${target.kind === 'zones' ? 'On the target' : 'On the rings'}</dt><dd>${summary.scored ? `${summary.onTarget} of ${summary.hits}` : '–'}</dd></div>
         ${
           summary.scored
-            ? `<div class="metric metric--wide"><dt>${target.kind === 'zones' ? 'Target' : 'Game'}</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
+            ? `<div class="metric metric--wide"><dt>${summary.game.id === 'zones' ? 'Target' : 'Game'}</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
             : ''
         }
         ${
-          summary.scored && target.kind === 'zones'
+          summary.game?.id === 'zones'
             ? `<div class="metric metric--wide"><dt>Where the hits landed</dt><dd>${zoneCountsText(summary, target)}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
+            : ''
+        }
+        ${
+          summary.game?.id === 'call'
+            ? `<div class="metric"><dt>Calls hit</dt><dd>${summary.onGoal} <small>in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}</small></dd></div>
+               <div class="metric"><dt>Time per call</dt><dd>${summary.avgCallMs === null ? 'needs two calls hit' : `${(summary.avgCallMs / 1000).toFixed(1)} s <small>on average</small>`}</dd></div>
+               <div class="metric metric--wide"><dt>The other hits</dt><dd>${callMissesText(summary, target)}</dd></div>
+               <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}${summary.accuracyPct !== null ? ` <small>${summary.accuracyPct}%</small>` : ''}</dd></div>`
             : ''
         }
         ${

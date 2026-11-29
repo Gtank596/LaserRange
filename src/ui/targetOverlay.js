@@ -1,4 +1,5 @@
 import { TEN_RING_TARGET } from '../calibration/scoring.js';
+import { shapePath } from '../targets/shapes.js';
 import { SCREEN_PALETTE, zoneArtSvg } from '../targets/zones.js';
 
 const R = 100; // SVG units for a normalised radius of 1
@@ -27,9 +28,10 @@ export function ringBandPath(ring, target = TEN_RING_TARGET) {
  * @param {string} options.label
  * @param {import('../calibration/scoring.js').TargetGeometry} [options.target]
  * @param {number | null} [options.goalRing] the ring to aim for, when the game has one
+ * @param {object | null} [options.callShape] on a zone target, the spot being called now (a shape, see targets/shapes.js)
  */
-export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, goalRing = null }) {
-  if (target.kind === 'zones') return zoneOverlaySvg({ hits, label, target });
+export function targetOverlaySvg({ hits = [], label, target = TEN_RING_TARGET, goalRing = null, callShape = null }) {
+  if (target.kind === 'zones') return zoneOverlaySvg({ hits, label, target, callShape });
   const rings = [];
   for (let i = target.ringCount; i >= 2; i--) {
     const minor = i % 2 === 1 ? ' target__ring--minor' : '';
@@ -58,25 +60,26 @@ function hitMarks(hits, scale) {
 }
 
 /** A target made of zones, drawn in its frame in millimetres, with hit markers. */
-function zoneOverlaySvg({ hits, label, target }) {
+function zoneOverlaySvg({ hits, label, target, callShape }) {
   const w = target.widthMm;
   const h = target.heightMm;
   const frame = `<rect class="target__frame" x="${-w / 2 + 2}" y="${-h / 2 + 2}" width="${w - 4}" height="${h - 4}" rx="2"/>`;
-  return `<svg class="target target--tall" viewBox="${-w / 2 - 2} ${-h / 2 - 2} ${w + 4} ${h + 4}" role="img" aria-label="${label}">${frame}${zoneArtSvg(target, SCREEN_PALETTE)}${hitMarks(hits, target.unitMm)}</svg>`;
+  return `<svg class="target target--tall" viewBox="${-w / 2 - 2} ${-h / 2 - 2} ${w + 4} ${h + 4}" role="img" aria-label="${label}">${frame}${zoneArtSvg(target, SCREEN_PALETTE)}${callShape ? `<path class="target__call" d="${shapePath(callShape)}"/>` : ''}${hitMarks(hits, target.unitMm)}</svg>`;
 }
 
 /**
  * Legend explaining the marker shapes used by targetOverlaySvg.
- * @param {{ goalRing?: number | null }} [options]
+ * @param {{ goalRing?: number | null, goalLabel?: string | null }} [options] goalLabel: words for the diamond, when it is not a ring
  */
-export function targetLegend({ goalRing = null } = {}) {
-  const goal = goalRing
-    ? `<li><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect class="target__hit target__hit--goal" x="-3.6" y="-3.6" width="7.2" height="7.2" transform="rotate(45)"/></svg>On ring ${goalRing}</li>`
+export function targetLegend({ goalRing = null, goalLabel = null } = {}) {
+  const words = goalLabel ?? (goalRing ? `On ring ${goalRing}` : null);
+  const goal = words
+    ? `<li><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect class="target__hit target__hit--goal" x="-3.6" y="-3.6" width="7.2" height="7.2" transform="rotate(45)"/></svg>${words}</li>`
     : '';
   return `
   <ul class="legend" aria-label="Marker legend">
     ${goal}
-    <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit" r="4"/></svg>${goalRing ? 'Other hit' : 'Hit'}</li>
+    <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit" r="4"/></svg>${words ? 'Other hit' : 'Hit'}</li>
     <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit-halo" r="7.5"/><circle class="target__hit" r="4"/></svg>Latest hit</li>
   </ul>`;
 }
