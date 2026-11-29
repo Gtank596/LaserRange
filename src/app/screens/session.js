@@ -1,13 +1,14 @@
 import { buildRoiMask, createMapper } from '../../calibration/calibration.js';
-import { findTargetSquare } from '../../calibration/findSquare.js';
+import { findTargetFrames, readCornerMarks } from '../../calibration/findSquare.js';
 import { loadPrintScale } from '../../calibration/printScale.js';
 import { calibrationFits } from '../../calibration/store.js';
 import { createTargetLock } from '../../calibration/targetLock.js';
-import { finderOptions, getTarget, saveTargetId } from '../../calibration/targets.js';
+import { getTarget, markOptions, nearestShape, pickSheet, saveTargetId } from '../../calibration/targets.js';
+import { chooseView, fromView, toView, viewParams, WHOLE_VIEW } from '../../calibration/view.js';
 import { startFrameLoop } from '../../camera/frameLoop.js';
 import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
-import { confidenceWord, DOT_LIMITS } from '../../detection/params.js';
+import { confidenceWord, DEFAULT_DETECTION_PARAMS, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
 import { availableGames, cleanGame, describeJudged, gameLabel, judgeHit, pickCall, saveGame } from '../../games/games.js';
 import { createSessionClock } from '../../sessions/clock.js';
@@ -33,6 +34,13 @@ import { keepAwake } from '../wakeLock.js';
 // running, it lines itself up and starts counting. That way a session is
 // always lined up for where the phone and the target are now. If the target
 // cannot be found, the choice is to try again or to count hits without scores.
+//
+// Several sheets can be on the wall at once. The app finds every frame in the
+// picture, reads the marks in each one's corners to tell which target it is,
+// and uses the sheet of the target chosen on this screen. Everything outside
+// that sheet is ignored for the rest of the session. When the chosen sheet is
+// small in the picture, only the part of the picture around it is analysed, so
+// it keeps its detail (calibration/view.js).
 
 const WORKING_WIDTH = 320;
 /** Widest picture the target finder looks at (see the calibrate screen). */
@@ -46,6 +54,23 @@ const NOT_FOUND = {
   unclear: 'Something like a border is in the picture, but it does not match the printed one. Check that nothing covers or shades the border and that white paper shows all round it.',
   shape: 'A target is in the picture, but it is not the shape of the one chosen. Go back and choose the target that is on the wall.',
 };
+
+/** Why the chosen target's sheet could not be picked out, when sheets were found. */
+function notChosen(reason, target, seen) {
+  if (reason === 'unmarked') {
+    return {
+      title: `The app cannot tell which sheet is the ${target.name}.`,
+      detail: 'More than one sheet in the picture has no marks in its corners. Print the sheet again (new prints carry the marks), or take the other unmarked sheets down.',
+    };
+  }
+  const names = seen.map((id) => getTarget(id).name);
+  return {
+    title: `The ${target.name} sheet is not in the picture.`,
+    detail: names.length
+      ? `The app can see: ${names.join(', ')}. Choose one of those under Target, or put the ${target.name} sheet where the camera sees all of it.`
+      : `A sheet is in the picture, but the app does not take it for the ${target.name}. Choose the target that is on the wall, or print the sheet again so it carries its corner marks.`,
+  };
+}
 const UI_REFRESH_MS = 250;
 const PREVIEW_MARKERS = 8;
 /** How long a "not counting" state stays on screen after the frame that caused it. */
@@ -103,6 +128,7 @@ export function sessionScreen(root) {
               <select id="s-source">
                 <option value="environment">Rear camera</option>
                 <option value="synthetic">Test pattern (simulated)</option>
+                <option value="synthetic-wall">Test pattern: all sheets on a wall</option>
               </select>
             </div>
             <div class="field">
@@ -242,7 +268,7 @@ export function sessionScreen(root) {
   });
 
   function renderSetup() {
-    $('#s-source').value = options.source;
+    $('#s-source').value = options.source === 'synthetic' && options.wall ? 'synthetic-wall' : options.source;
     $('#s-sensitivity').value = String(options.redDelta);
     $('#s-dot').value = options.dotLimit;
     $('#s-target-mode').value = options.targetMode;
@@ -260,13 +286,16 @@ export function sessionScreen(root) {
           ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(saved.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`
           : `${icons.circle}<span>No corners have been placed by hand${saved ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`;
     } else {
-      item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. If it cannot, you can still count hits without scores.</small></span>`;
+      item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. Other sheets can stay on the wall beside it: the app picks out the one chosen above by the marks in its corners. If it cannot find it, you can still count hits without scores.</small></span>`;
     }
     setStatus('info', 'Ready.', options.source === 'synthetic' ? 'The test pattern is selected: this will be a simulated session.' : 'Point the rear camera at the target, then start.');
   }
 
   function readOptions() {
-    options.source = $('#s-source').value;
+    // The two test patterns are one source: one sheet, or all of them side by side.
+    const chosenSource = $('#s-source').value;
+    options.source = chosenSource === 'synthetic-wall' ? 'synthetic' : chosenSource;
+    options.wall = chosenSource === 'synthetic-wall';
     options.redDelta = Number($('#s-sensitivity').value);
     options.dotLimit = $('#s-dot').value;
     options.targetMode = $('#s-target-mode').value;
@@ -295,13 +324,23 @@ export function sessionScreen(root) {
     const ctx = overlay.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (!finding?.corners) return;
-    ctx.lineWidth = 2;
+    if (!finding) return;
+    const outline = (corners) => {
+      ctx.beginPath();
+      corners.forEach((corner, i) => (i === 0 ? ctx.moveTo(corner.x * w, corner.y * h) : ctx.lineTo(corner.x * w, corner.y * h)));
+      ctx.closePath();
+      ctx.stroke();
+    };
+    // Other sheets in view: a thin dashed outline, to show they were seen and set aside.
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(181, 201, 210, 0.8)';
+    ctx.setLineDash([5, 5]);
+    for (const corners of finding.others ?? []) outline(corners);
+    ctx.setLineDash([]);
+    if (!finding.corners) return;
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#63d4af';
-    ctx.beginPath();
-    finding.corners.forEach((corner, i) => (i === 0 ? ctx.moveTo(corner.x * w, corner.y * h) : ctx.lineTo(corner.x * w, corner.y * h)));
-    ctx.closePath();
-    ctx.stroke();
+    outline(finding.corners);
   }
 
   /** Looks for the target every few hundred milliseconds until it holds still, or time runs out. */
@@ -312,19 +351,45 @@ export function sessionScreen(root) {
     setStatus('info', 'Looking for the target…', 'Keep the whole printed target, with its black border, in the picture.');
     const lock = createTargetLock();
     const until = performance.now() + FIND_FOR_MS;
+    const chosen = getTarget(finding.targetId);
     let reason = 'nothing';
+    let seen = [];
     const look = () => {
       if (!finding) return;
       const image = finding.grabber.grab(video);
-      const result = image
-        ? findTargetSquare(image.data, image.width, image.height, finderOptions(getTarget(finding.targetId)))
-        : { found: false, reason: 'nothing' };
+      let result = { found: false, reason: 'nothing' };
+      finding.others = [];
+      if (image) {
+        // Every frame in the picture, each with the marks in its corners.
+        const scan = findTargetFrames(image.data, image.width, image.height);
+        const sheets = scan.frames.map((frame) => ({
+          ...frame,
+          marks: readCornerMarks(image.data, image.width, image.height, frame.corners, markOptions(nearestShape(frame.aspect).targets[0])),
+        }));
+        const pick = sheets.length ? pickSheet(sheets, chosen.id) : null;
+        if (pick?.sheet) {
+          result = { found: true, corners: pick.sheet.corners, key: chosen.id };
+          finding.others = sheets.filter((sheet) => sheet !== pick.sheet).map((sheet) => sheet.corners);
+        } else {
+          result = { found: false, reason: pick ? pick.reason : scan.reason };
+          if (pick) {
+            seen = pick.seen;
+            finding.others = sheets.map((sheet) => sheet.corners);
+          }
+        }
+      }
       const state = lock.offer(result);
       finding.corners = state.corners;
       if (!result.found) reason = result.reason;
       drawFinding();
-      if (state.locked) return begin({ corners: state.corners, by: 'found' });
-      if (performance.now() > until) return showNotFound('Could not find the target.', NOT_FOUND[reason] ?? NOT_FOUND.nothing);
+      if (state.locked) return begin({ corners: state.corners, by: 'found', sheetsInView: finding.others.length + 1 });
+      if (performance.now() > until) {
+        if (reason === 'absent' || reason === 'unmarked') {
+          const why = notChosen(reason, chosen, seen);
+          return showNotFound(why.title, why.detail);
+        }
+        return showNotFound('Could not find the target.', NOT_FOUND[reason] ?? NOT_FOUND.nothing);
+      }
       finding.timer = window.setTimeout(look, FIND_EVERY_MS);
     };
     finding.timer = window.setTimeout(look, FIND_EVERY_MS);
@@ -367,7 +432,7 @@ export function sessionScreen(root) {
     setStatus('info', 'Starting…', options.source === 'synthetic' ? '' : 'Your browser may ask for permission to use the camera.');
 
     const { source, redDelta, dotLimit, targetMode, game, targetId } = options;
-    const opened = await startVideoSession(video, { source, synthetic: { ...TEST_PATTERN, targetId } });
+    const opened = await startVideoSession(video, { source, synthetic: { ...TEST_PATTERN, targetId, wall: Boolean(options.wall) } });
     if (disposed) {
       if (opened.ok) opened.session.stop();
       return;
@@ -439,6 +504,15 @@ export function sessionScreen(root) {
 
     const grabber = createFrameGrabber({ width: WORKING_WIDTH });
     let pipeline = null;
+    // The part of the picture analysed: all of it, or a closer view of a sheet that is small in it.
+    const view = scored ? chooseView(calibration.corners) : WHOLE_VIEW;
+    const closeUp = view !== WHOLE_VIEW;
+    /** A detector event is in the view's own coordinates: put it back in the picture's. */
+    const inPicture = (event) => {
+      if (!event || !closeUp) return event;
+      const at = fromView(view, event);
+      return { ...event, x: at.x, y: at.y, travel: event.travel * Math.sqrt(view.w * view.h) };
+    };
 
     live = {
       source,
@@ -466,7 +540,10 @@ export function sessionScreen(root) {
       disturbed: null, // { kind, at } of the latest frame that was not trusted
       video: videoSession,
       wake: null,
-      flush: () => pipeline?.flush() ?? null,
+      flush: () => inPicture(pipeline?.flush() ?? null),
+      // Saved with the session when a closer view was used, and how many sheets were in the picture.
+      view: closeUp ? view : null,
+      sheetsInView: target?.sheetsInView ?? null,
       // Drops what the detector has learned. The next frame builds a new one,
       // which starts with its 2-second warm-up, so whatever changed in the
       // picture during a pause is taken as background and not counted.
@@ -475,19 +552,21 @@ export function sessionScreen(root) {
       },
       stopLoop: startFrameLoop(video, (frame) => {
         if (live.paused) return;
-        const image = grabber.grab(video);
+        const image = grabber.grab(video, closeUp ? view : null);
         if (!image) return;
         if (!pipeline || pipeline.width !== image.width || pipeline.height !== image.height) {
-          // With a calibration, only the target area is watched.
-          const mask = mapper ? buildRoiMask(calibration.corners, image.width, image.height) : null;
-          pipeline = createFlashPipeline(image.width, image.height, { redDelta, ...DOT_LIMITS[dotLimit] }, { mask });
+          // With a calibration, only the target area is watched: other sheets on the wall, and everything else, are ignored.
+          const mask = mapper ? buildRoiMask(calibration.corners.map((corner) => toView(view, corner)), image.width, image.height) : null;
+          // Limits are shares of the whole picture; in a closer view they are converted to match.
+          const params = viewParams({ ...DEFAULT_DETECTION_PARAMS, redDelta, ...DOT_LIMITS[dotLimit] }, view);
+          pipeline = createFlashPipeline(image.width, image.height, params, { mask });
         }
         live.clock.start(frame.now);
         const result = pipeline.process(image.data, frame.now);
         live.skips.note(result.status, result.event);
         live.scene = result.status;
         if (result.status !== 'ok') live.disturbed = { kind: result.status, at: frame.now };
-        if (result.event?.accepted) addHit(result.event);
+        if (result.event?.accepted) addHit(inPicture(result.event));
       }),
       timer: window.setInterval(renderLive, UI_REFRESH_MS),
     };
@@ -524,7 +603,9 @@ export function sessionScreen(root) {
       ? 'No target in use: hits are counted, not scored.'
       : live.calibratedBy === 'saved'
         ? 'Using the corners placed by hand: hits are placed on the target and scored.'
-        : 'Target found: hits are placed on it and scored.';
+        : live.sheetsInView > 1
+          ? `Target found among ${live.sheetsInView} sheets: hits on it are placed and scored, and the other sheets are ignored.`
+          : 'Target found: hits are placed on it and scored.';
     const how =
       live.game && live.game.id !== 'bullseye'
         ? `${base} ${live.game.id === 'zones' ? 'Target' : 'Game'}: ${gameLabel(live.game, live.mapper.target)}.`
@@ -722,6 +803,10 @@ export function sessionScreen(root) {
       targetId: session.calibration?.targetId ?? null,
       ...(session.scored ? { printScale: session.printScale, calibratedBy: session.calibratedBy, game: session.game } : {}),
       settings: session.settings,
+      // More than one sheet was in the picture when the session lined up.
+      ...(session.sheetsInView > 1 ? { sheetsInView: session.sheetsInView } : {}),
+      // The part of the picture analysed, when that was not all of it (calibration/view.js).
+      ...(session.view ? { view: { x: round(session.view.x), y: round(session.view.y), w: round(session.view.w), h: round(session.view.h) } } : {}),
       notCounted: session.skips.counts(),
       build: BUILD_ID,
       hits: session.hits,

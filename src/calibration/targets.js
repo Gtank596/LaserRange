@@ -32,6 +32,8 @@ import { PRINT_PALETTE, zoneArtSvg } from '../targets/zones.js';
  * @property {number} [ringCount]       rings: number of rings, scoring ringCount at the centre down to 1
  * @property {object[]} [zones]         zones: front to back (see targets/zoneTargets.js)
  * @property {number} [maxPoints]       zones: the most one hit can score
+ * @property {number[]} marks           which inner corners carry a black square, as 1 or 0: top-left, top-right,
+ *                                      bottom-right, bottom-left. This is how the app tells one sheet from another.
  */
 
 /** @type {Record<string, TargetDefinition>} */
@@ -48,6 +50,8 @@ export const TARGETS = {
     unitMm: 80,
     outerRingRadiusMm: 80,
     ringCount: 10,
+    // No corner marks: it is the only square sheet, so its shape is enough.
+    marks: [0, 0, 0, 0],
   },
   ...ZONE_TARGETS,
 };
@@ -83,6 +87,115 @@ export function frameAspect(target) {
 /** What the frame finder needs to know about a target. */
 export function finderOptions(target) {
   return { frameShare: frameShare(target), frameShareTall: frameShareTall(target), aspect: frameAspect(target) };
+}
+
+// --- telling one sheet from another ---
+//
+// Every sheet of one shape looks the same to the frame finder. So each sheet
+// carries black squares in some of its four inner corners, tucked against the
+// border, and the app reads which corners have one once it has found the frame.
+//
+// Rules for choosing a sheet's marks (checked by a unit test):
+// - A sheet that shares its shape with another has exactly two marked corners.
+//   Any two such patterns differ in at least two corners, so one corner read
+//   wrongly gives a pattern that belongs to no sheet, never to the wrong one.
+// - No marks at all means "not marked": the ring sheet (the only square one),
+//   or a sheet printed before marks existed.
+//
+// The marks sit inside the border's corners because nothing else uses that
+// space: the frame finder checks for white paper only along the middle 80% of
+// each side, and every target keeps its picture 13 mm clear of the edge.
+
+/** Side of a corner mark, mm. It runs from the border's inner edge inwards. */
+export const MARK_MM = 8;
+
+/**
+ * Where each corner mark's centre is, as a share of the frame's width and
+ * height (0-1 across, 0-1 down): top-left, top-right, bottom-right, bottom-left.
+ */
+export function markCentres(target) {
+  const u = (target.frameMm + MARK_MM / 2) / target.widthMm;
+  const v = (target.frameMm + MARK_MM / 2) / target.heightMm;
+  return [
+    { u, v },
+    { u: 1 - u, v },
+    { u: 1 - u, v: 1 - v },
+    { u, v: 1 - v },
+  ];
+}
+
+/** What the mark reader needs to know about a target's sheet (see findSquare.js readCornerMarks). */
+export function markOptions(target) {
+  return {
+    centres: markCentres(target),
+    // Half of a mark's size, as shares of the frame: samples are taken inside this.
+    reachU: MARK_MM / 2 / target.widthMm,
+    reachV: MARK_MM / 2 / target.heightMm,
+    frameShare: frameShare(target),
+    frameShareTall: frameShareTall(target),
+  };
+}
+
+/** The distinct frame shapes among the targets, each with the targets that use it. */
+export function frameShapes() {
+  const shapes = [];
+  for (const target of Object.values(TARGETS)) {
+    const aspect = frameAspect(target);
+    const shape = shapes.find((item) => Math.abs(item.aspect - aspect) < 0.01);
+    if (shape) shape.targets.push(target);
+    else shapes.push({ aspect, targets: [target] });
+  }
+  return shapes;
+}
+
+/** The frame shape a measured height-over-width is nearest to. */
+export function nearestShape(aspect) {
+  return frameShapes().reduce((best, shape) => (Math.abs(Math.log(aspect / shape.aspect)) < Math.abs(Math.log(aspect / best.aspect)) ? shape : best));
+}
+
+/**
+ * Which target a sheet is, from its shape and its corner marks.
+ * @param {number} aspect the frame's height over its width, as measured in the picture
+ * @param {number[] | null} marks the four corners as read (1 or 0), or null if they could not be read
+ * @param {string} chosenId the target chosen in the app, used for a sheet that carries no marks
+ * @returns {{ id: string, by: 'marks' | 'shape' | 'chosen' } | { id: null }}
+ *   by 'marks': the corner marks say so. 'shape': it is the only sheet of this shape.
+ *   'chosen': the sheet is not marked, and the chosen target is this shape, so the choice is trusted.
+ *   id null: an unmarked sheet of a shape the chosen target does not have. The app cannot tell which it is.
+ */
+export function identifyTarget(aspect, marks, chosenId) {
+  const shape = nearestShape(aspect);
+  const code = marks ? marks.join('') : '';
+  const marked = shape.targets.find((target) => target.marks.includes(1) && target.marks.join('') === code);
+  if (marked) return { id: marked.id, by: 'marks' };
+  if (shape.targets.length === 1) return { id: shape.targets[0].id, by: 'shape' };
+  if (shape.targets.some((target) => target.id === chosenId)) return { id: chosenId, by: 'chosen' };
+  return { id: null };
+}
+
+/**
+ * Among the sheets seen in one picture, the one for the target chosen in the
+ * app. Several sheets can be up at once; only the chosen one is used.
+ * @param {{ aspect: number, marks: number[] | null, area: number }[]} sheets each frame found, with its marks as read
+ * @param {string} chosenId
+ * @returns {{ sheet: object, by: 'marks' | 'shape' | 'chosen' } | { sheet: null, reason: 'absent' | 'unmarked', seen: string[] }}
+ *   by: how the sheet was known to be the chosen target (see identifyTarget).
+ *   reason 'absent': other sheets were seen, but not this one. 'unmarked': more than one sheet without
+ *   marks could be it, so the app cannot tell which. seen: ids of the other targets recognised.
+ */
+export function pickSheet(sheets, chosenId) {
+  const read = sheets.map((sheet) => ({ sheet, ...identifyTarget(sheet.aspect, sheet.marks, chosenId) }));
+  const biggest = (list) => list.reduce((best, item) => (item.sheet.area > best.sheet.area ? item : best));
+  // A sheet known by its marks or its shape beats one that is only assumed to be it.
+  const sure = read.filter((item) => item.id === chosenId && item.by !== 'chosen');
+  if (sure.length) {
+    const pick = biggest(sure);
+    return { sheet: pick.sheet, by: pick.by };
+  }
+  const assumed = read.filter((item) => item.id === chosenId && item.by === 'chosen');
+  if (assumed.length === 1) return { sheet: assumed[0].sheet, by: 'chosen' };
+  const seen = [...new Set(read.filter((item) => item.id && item.id !== chosenId).map((item) => item.id))];
+  return { sheet: null, reason: assumed.length > 1 ? 'unmarked' : 'absent', seen };
 }
 
 // --- remembering the chosen target on this device ---
@@ -158,20 +271,32 @@ function ringArt(target) {
  * The frame is a bold black border: its outer corners are the four corners
  * the app lines up on, and the border is what the app looks for when it finds
  * the target by itself (calibration/findSquare.js). The check bar sits inside
- * the border, in the bottom-left corner clear of the picture. It carries no
+ * the border, near the bottom-left corner clear of the picture. It carries no
  * caption: the print screen says what it is for, and the sheet stays plain.
+ * Black squares in some inner corners say which sheet it is (see "telling one
+ * sheet from another" above).
  * @param {TargetDefinition} target
  */
 export function printableTargetSvg(target = getTarget()) {
   const m = SHEET_MARGIN_MM;
   const { width, height } = sheetSizeMm(target);
   const t = target.frameMm;
-  const barX = m + t + 3;
+  // The check bar starts clear of the bottom-left corner, where a mark may be.
+  const barX = m + t + MARK_MM + 4;
   const barY = m + target.heightMm - t - 3.5;
+  // Corner marks: black squares against the inside of the border.
+  const markAt = [
+    [m + t, m + t],
+    [m + target.widthMm - t - MARK_MM, m + t],
+    [m + target.widthMm - t - MARK_MM, m + target.heightMm - t - MARK_MM],
+    [m + t, m + target.heightMm - t - MARK_MM],
+  ];
+  const marks = target.marks.map((on, i) => (on ? `<rect x="${markAt[i][0]}" y="${markAt[i][1]}" width="${MARK_MM}" height="${MARK_MM}" fill="#000"/>` : '')).join('');
   const art = target.kind === 'zones' ? zoneArtSvg(target, PRINT_PALETTE) : ringArt(target);
   return `<svg xmlns="http://www.w3.org/2000/svg" class="print-target" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" role="img" aria-label="${target.name} target, ${target.widthMm} by ${target.heightMm} millimetres">
     <rect width="${width}" height="${height}" fill="#fff"/>
     <rect x="${m + t / 2}" y="${m + t / 2}" width="${target.widthMm - t}" height="${target.heightMm - t}" fill="none" stroke="#000" stroke-width="${t}"/>
+    ${marks}
     <g transform="translate(${m + target.widthMm / 2} ${m + target.heightMm / 2})">${art}</g>
     <path d="M${barX} ${barY}h${SHEET_BAR_MM}M${barX} ${barY - 1.2}v2.4M${barX + SHEET_BAR_MM} ${barY - 1.2}v2.4" stroke="#000" stroke-width="0.4" fill="none"/>
   </svg>`;

@@ -37,17 +37,25 @@ export function createFrameGrabber({ width = 320 } = {}) {
   return {
     /**
      * @param {HTMLVideoElement} video
+     * @param {{ x: number, y: number, w: number, h: number } | null} [view] the part of the picture to copy,
+     *   in shares of it (calibration/view.js); the whole picture when not given
      * @returns {{ data: Uint8ClampedArray, width: number, height: number } | null}
      */
-    grab(video) {
+    grab(video, view = null) {
       if (!ctx || !video.videoWidth || !video.videoHeight) return null;
-      const height = Math.max(1, Math.round((width * video.videoHeight) / video.videoWidth));
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
+      const sx = view ? view.x * video.videoWidth : 0;
+      const sy = view ? view.y * video.videoHeight : 0;
+      const sw = view ? view.w * video.videoWidth : video.videoWidth;
+      const sh = view ? view.h * video.videoHeight : video.videoHeight;
+      // Never more pixels than the video has there: blowing a small part up adds nothing.
+      const w = view ? Math.max(8, Math.min(width, Math.round(sw))) : width;
+      const h = Math.max(1, Math.round((w * sh) / sw));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
       }
-      ctx.drawImage(video, 0, 0, width, height);
-      return { data: ctx.getImageData(0, 0, width, height).data, width, height };
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      return { data: ctx.getImageData(0, 0, w, h).data, width: w, height: h };
     },
   };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../simulation/sceneSynth.js';
-import { convexHull, findTargetSquare, orderCorners } from './findSquare.js';
+import { convexHull, findTargetFrames, findTargetSquare, orderCorners, readCornerMarks } from './findSquare.js';
+import { getTarget, identifyTarget, markOptions, pickSheet } from './targets.js';
 import { applyHomography, computeHomography } from './homography.js';
 
 const WIDTH = 480;
@@ -31,6 +32,8 @@ function drawSheet({
   height = HEIGHT,
   // The sheet's frame in millimetres. Anything but the 180 mm square gets a grey shape in the middle, not rings.
   sheet = { w: 180, h: 180 },
+  // Corner marks: 1 or 0 for top-left, top-right, bottom-right, bottom-left (8 mm squares inside the border).
+  marks = [0, 0, 0, 0],
 }) {
   const toUnit = computeHomography(corners, UNIT);
   const random = mulberry32(7);
@@ -46,6 +49,12 @@ function drawSheet({
     const inSquare = u >= 0 && v >= 0 && u <= 1 && v <= 1;
     const edge = Math.min(u, v, 1 - u, 1 - v); // distance in from the square's edge
     if (style === 'solid') return inSquare ? ink : paper;
+    if (style === 'border' && inSquare) {
+      const nearU = Math.min(u, 1 - u) * sheet.w; // mm in from the nearer upright side
+      const nearV = Math.min(v, 1 - v) * sheet.h;
+      const corner = v < 0.5 ? (u < 0.5 ? 0 : 1) : u < 0.5 ? 3 : 2;
+      if (marks[corner] && nearU < 13 && nearV < 13) return ink;
+    }
     if (style === 'border' && inSquare && !tall && edge < f) return ink;
     if (style === 'border' && inSquare && tall && (u < fU || 1 - u < fU || v < fV || 1 - v < fV)) return ink;
     // A light grey figure, as on the deer and rescue sheets.
@@ -263,5 +272,114 @@ describe('a tall frame (the deer, rescue and dots sheets)', () => {
     for (const corners of [squareOn, angled]) {
       expect(findTargetSquare(drawSheet({ corners }), WIDTH, HEIGHT, squareOptions).found).toBe(true);
     }
+  });
+});
+
+describe('several sheets on one wall', () => {
+  const TALL = { w: 184, h: 244 };
+  const BACKGROUND = 70;
+  // Two tall sheets side by side and a square one below, in a 480 x 640 picture.
+  const left = [
+    { x: 40, y: 60 },
+    { x: 220, y: 60 },
+    { x: 220, y: 299 },
+    { x: 40, y: 299 },
+  ];
+  const right = [
+    { x: 262, y: 66 },
+    { x: 440, y: 58 },
+    { x: 446, y: 300 },
+    { x: 258, y: 292 },
+  ];
+  const below = [
+    { x: 150, y: 380 },
+    { x: 330, y: 380 },
+    { x: 330, y: 560 },
+    { x: 150, y: 560 },
+  ];
+  /** Several drawn sheets in one picture: each pixel is whichever sheet covers it. */
+  const wall = (...pictures) => {
+    const out = new Uint8ClampedArray(pictures[0]);
+    for (const picture of pictures.slice(1)) {
+      for (let i = 0; i < out.length; i += 4) {
+        if (picture[i] !== BACKGROUND) out[i] = out[i + 1] = out[i + 2] = picture[i];
+      }
+    }
+    return out;
+  };
+  const deer = getTarget('deer');
+  const rescue = getTarget('rescue');
+  const picture = wall(
+    drawSheet({ corners: left, sheet: TALL, marks: deer.marks }),
+    drawSheet({ corners: right, sheet: TALL, marks: rescue.marks }),
+    drawSheet({ corners: below }),
+  );
+  const read = () =>
+    findTargetFrames(picture, WIDTH, HEIGHT).frames.map((frame) => ({
+      ...frame,
+      marks: readCornerMarks(picture, WIDTH, HEIGHT, frame.corners, markOptions(frame.aspect > 1.15 ? deer : getTarget('lr-10'))),
+    }));
+  const nearestTo = (sheets, corners) => sheets.reduce((best, sheet) => (worstError(sheet, corners) < worstError(best, corners) ? sheet : best));
+
+  it('finds every frame, biggest first', () => {
+    const { frames, reason } = findTargetFrames(picture, WIDTH, HEIGHT);
+    expect(reason).toBeNull();
+    expect(frames).toHaveLength(3);
+    expect(frames[0].area).toBeGreaterThanOrEqual(frames[1].area);
+    for (const corners of [left, right, below]) expect(worstError(nearestTo(frames, corners), corners)).toBeLessThan(1.5);
+  });
+
+  it('reads the corner marks of each sheet, on a sheet seen at an angle too', () => {
+    const sheets = read();
+    expect(nearestTo(sheets, left).marks).toEqual(deer.marks);
+    expect(nearestTo(sheets, right).marks).toEqual(rescue.marks);
+    expect(nearestTo(sheets, below).marks).toEqual([0, 0, 0, 0]);
+  });
+
+  it('picks the sheet of the target chosen, whichever it is', () => {
+    const sheets = read();
+    expect(worstError(pickSheet(sheets, 'deer').sheet, left)).toBeLessThan(1.5);
+    expect(worstError(pickSheet(sheets, 'rescue').sheet, right)).toBeLessThan(1.5);
+    expect(worstError(pickSheet(sheets, 'lr-10').sheet, below)).toBeLessThan(1.5);
+    expect(pickSheet(sheets, 'deer').by).toBe('marks');
+    expect(pickSheet(sheets, 'lr-10').by).toBe('shape');
+  });
+
+  it('says so when the chosen sheet is not on the wall, and names the ones that are', () => {
+    const pick = pickSheet(read(), 'dots');
+    expect(pick.sheet).toBeNull();
+    expect(pick.reason).toBe('absent');
+    expect([...pick.seen].sort()).toEqual(['deer', 'lr-10', 'rescue']);
+  });
+
+  it('still finds the biggest frame when asked for just one', () => {
+    expect(findTargetSquare(picture, WIDTH, HEIGHT).found).toBe(true);
+  });
+});
+
+describe('sheets without marks', () => {
+  const sheet = (aspect, marks, area = 0.1) => ({ aspect, marks, area });
+  const TALL = 244 / 184;
+
+  it('trusts the choice for one unmarked tall sheet (one printed before marks existed)', () => {
+    expect(identifyTarget(TALL, [0, 0, 0, 0], 'deer')).toEqual({ id: 'deer', by: 'chosen' });
+    expect(pickSheet([sheet(TALL, [0, 0, 0, 0]), sheet(1, [0, 0, 0, 0])], 'deer')).toMatchObject({ by: 'chosen' });
+  });
+
+  it('prefers a marked sheet over an unmarked one', () => {
+    const marked = sheet(TALL, [1, 1, 0, 0], 0.05);
+    const unmarked = sheet(TALL, [0, 0, 0, 0], 0.2);
+    expect(pickSheet([unmarked, marked], 'deer')).toEqual({ sheet: marked, by: 'marks' });
+  });
+
+  it('cannot choose between two unmarked tall sheets, and says so', () => {
+    expect(pickSheet([sheet(TALL, [0, 0, 0, 0]), sheet(TALL, [0, 0, 0, 0])], 'deer')).toMatchObject({ sheet: null, reason: 'unmarked' });
+  });
+
+  it('does not take an unmarked tall sheet for the ring target, or a pattern no sheet has for any', () => {
+    expect(identifyTarget(TALL, [0, 0, 0, 0], 'lr-10')).toEqual({ id: null });
+    expect(identifyTarget(TALL, [1, 0, 0, 0], 'lr-10')).toEqual({ id: null }); // one corner misread
+    expect(identifyTarget(TALL, null, 'lr-10')).toEqual({ id: null }); // marks could not be read
+    expect(identifyTarget(1.03, null, 'deer')).toEqual({ id: 'lr-10', by: 'shape' }); // the only square sheet
   });
 });

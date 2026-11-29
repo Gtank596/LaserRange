@@ -3,8 +3,9 @@ import { SCREEN_PALETTE, zoneArtSvg } from '../targets/zones.js';
 import { icons } from './icons.js';
 
 // The target picker on the session screen: a small picture of each printed
-// target. The one chosen is the one the app looks for when the session starts,
-// so it has to be the one on the wall.
+// target. The one chosen is the one the app looks for when the session starts.
+// Several sheets can be on the wall at once; the app tells them apart by the
+// marks in their corners (calibration/targets.js) and uses this one.
 
 /** A small picture of a target inside its frame. */
 export function targetThumbSvg(target) {
@@ -35,7 +36,7 @@ function html(targetId) {
     .join('');
   return `
     <div class="target-tiles" role="radiogroup" aria-label="Target">${tiles}</div>
-    <p class="fine-print">${chosen.blurb} It has to be the sheet on the wall. <a href="#/print">Print it</a></p>`;
+    <p class="fine-print">${chosen.blurb} Other sheets can stay on the wall beside it: the app finds this one by the marks in its corners. <a href="#/print">Print it</a></p>`;
 }
 
 /**

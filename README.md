@@ -46,7 +46,8 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
 | Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser. **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
-| Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **Not run on the phone. Whether the iPhone says the calls out loud at all has not been tried** |
+| Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **On the iPhone Gabriel reported hearing every call (Nov 29); no session export from that run** |
+| Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of all four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. **Not tried on paper or on the phone: the marked sheets have not been printed** |
 | Games: a session is played as Bullseye (ordinary ring scoring) or Ring hunt (pick a ring; 10 on it, 5 next to it, 3 elsewhere) | Built; checked on the test pattern in a desktop browser, and Ring hunt run once on the iPhone with the cartridge pressed by finger: 8 of 8 flashes counted, and every hit on the ring Gabriel saw it land on (see "The first counted cartridge run") |
 | In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
 
@@ -530,8 +531,8 @@ so every target can be found and lined up the same way; what differs is the fram
 | Five dots | 184 × 244 mm, upright | Middle of a dot 10, rest of a dot 6, a miss 0 |
 
 - **Choosing:** the target is picked at the top of the session screen (and on the print screen; it is one
-  choice, remembered on the device). It has to be the sheet on the wall: the app cannot tell the three tall
-  sheets apart. It can tell square from tall, and says so if the frame it sees is the wrong shape.
+  choice, remembered on the device). The sheets can all stay on the wall: the app picks out the chosen one
+  (see "Several sheets on the wall").
 - **Zones:** a tall target is a list of zones, front to back, each a set of shapes with points
   (`src/targets/zoneTargets.js`). A hit belongs to the first zone that contains it. On Rescue the threat's arm
   is in front of the friend, and the friend in front of the threat's body; the marked spots are in front of
@@ -584,6 +585,35 @@ Exported from History. The number of flashes fired was not given.
   said for this run.
 
 
+### Several sheets on the wall
+
+Swapping the paper for every change of target was a nuisance, so the sheets can all be up at once, in any
+arrangement. The target is still chosen in the app; the app finds that sheet among the others.
+
+- **Corner marks.** Each tall sheet has a black 8 mm square in two of its four inner corners, tucked against
+  the border: Deer the two top corners, Rescue the two bottom ones, Five dots top-left and bottom-right. The
+  ring sheet has none: it is the only square one, so its shape is enough. Any two patterns differ in two
+  corners, so a single corner read wrongly matches no sheet at all, never the wrong one.
+- **When a session starts** the app finds every frame in the picture, reads each one's corners, and lines up on
+  the sheet of the chosen target. The other sheets are outlined with a dashed line while it looks, and from
+  then on everything outside the chosen sheet is ignored, a flash on another sheet included.
+- **If the chosen sheet is not there** it says so and names the sheets it can see.
+- **A sheet printed before the marks existed** still works: one unmarked tall sheet is taken for the chosen
+  target, as before. Two unmarked tall sheets cannot be told apart, and the app says so.
+- **Keeping the detail.** With more sheets in view the phone stands further back and each sheet is smaller in
+  the picture. When the chosen sheet is narrower than 36% of the picture, the session analyses only the part
+  of the picture around it, at up to the usual working size (`src/calibration/view.js`). The detector's limits
+  are converted so that "too big" and "movement" mean the same amount of the real scene. In every session run
+  on the phone so far the sheet was 44% to 48% of the picture's width, so those would run exactly as before.
+- A saved session records how many sheets were in the picture and the part of the picture analysed, when those
+  apply.
+- The check bar on each sheet moved 12 mm to the right, clear of the bottom-left corner.
+- **Not verified:** the marked sheets have not been printed. Unknown: whether the marks read reliably on paper
+  and in room light; how far back the phone can stand before hits are placed badly; whether a session through
+  the closer view behaves like the ones measured so far. Checked without paper: all four sheets side by side
+  on the test pattern in a desktop browser (each target picked out, flashes on the other sheets ignored), and
+  synthetic pictures of three sheets, one at an angle, in the unit tests.
+
 ## Games
 
 A game is a way of scoring the same hits on the same target. It never changes what the camera detects or where
@@ -606,9 +636,9 @@ top of the session screen and remembered on the device.
   again when it is read, like any other. The game setting saves whether calls were spoken
   (`game: { id: 'call', voice: true }`).
 - **The spoken call** uses the browser's own speech, so nothing is downloaded or sent. Browsers only let a page
-  speak after a tap, so the tap on Start session says a silent word first. **Whether that is enough on the
-  iPhone, in Safari or the home-screen app, has not been tried.** If nothing is said the game still works from
-  the screen, and the spoken call can be switched off under the game.
+  speak after a tap, so the tap on Start session says a silent word first. On the iPhone Gabriel reported
+  hearing every call (Nov 29; which of Safari and the home-screen app was not said). If nothing is said the
+  game still works from the screen, and the spoken call can be switched off under the game.
 - On a zone target the ordinary game is called Free aim in the picker.
 - A ring is named by its Bullseye value: "ring 5" is the ring that scores 5 in Bullseye. On the printed sheet
   each ring is 8 mm wide.
@@ -738,7 +768,10 @@ score, and distances can later be given in millimetres.
 - **Frame metadata.** `requestVideoFrameCallback` fields for camera streams differ between browsers; "frames
   missed" shows "not reported" when the browser does not supply the count.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
-- **Speech on the iPhone.** Called shot's spoken calls have only been checked in a desktop browser.
+- **Several sheets on the wall.** Corner marks and picking the chosen sheet have only been run on the test
+  pattern (see "Several sheets on the wall").
+- **Speech on the iPhone.** Heard once, by Gabriel's report. Not known: Safari against the home-screen app, or
+  after the phone has sat untouched for a long time.
 - **The tall targets on paper.** Deer has been run once; Rescue and Five dots only on the test pattern (see
   Targets).
 - **Telling one ring from the next.** Ring hunt scores by single rings, 8 mm wide on paper. In one run of
@@ -763,7 +796,7 @@ src/
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
   games/                games: what a hit is worth under each game's rules, and the remembered choice
   targets/              targets scored by zones: their shapes, what each zone is worth, how they are drawn
-  calibration/          perspective mapping, finding the printed square in a picture, target definitions and printable sheet, print scale, ring scoring, saved calibration
+  calibration/          perspective mapping, finding every printed frame in a picture and reading its corner marks, target definitions and printable sheet, which sheet is which, the part of the picture analysed, print scale, ring scoring, saved calibration
   sessions/             session records and totals, the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
   guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines
   pwa/                  service worker template, the build step that fills it in, registration

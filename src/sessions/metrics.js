@@ -43,6 +43,8 @@ import { getTarget } from '../calibration/targets.js';
  * @property {number} [printScale]  how big the sheet printed: 0.95 when its 50 mm bar measured 47.5 mm. Absent means 1
  * @property {{ id: string, ring?: number }} [game]  the game and how it was set (scored sessions; absent means Bullseye)
  * @property {{ redDelta: number, dotLimit: string }} settings
+ * @property {number} [sheetsInView]  how many sheets were in the picture when the session lined up, when more than one
+ * @property {{ x: number, y: number, w: number, h: number }} [view]  the part of the picture analysed, in shares of it, when not all of it
  * @property {Record<string, number>} [notCounted]  times something was seen and not counted, by reason (see sessions/skips.js)
  * @property {string} build
  * @property {SessionHit[]} hits

@@ -13,11 +13,12 @@
 export function createTargetLock({ agreeWithin = 0.008, needed = 2 } = {}) {
   /** @type {{ x: number, y: number }[] | null} */
   let previous = null;
+  let previousKey = null;
   let agreed = 0;
 
   return {
     /**
-     * @param {{ found: boolean, corners?: { x: number, y: number }[] }} result from findTargetSquare
+     * @param {{ found: boolean, corners?: { x: number, y: number }[], key?: string }} result from findTargetSquare
      * @returns {{ locked: boolean, corners: { x: number, y: number }[] | null }}
      */
     offer(result) {
@@ -26,10 +27,15 @@ export function createTargetLock({ agreeWithin = 0.008, needed = 2 } = {}) {
         agreed = 0;
         return { locked: false, corners: null };
       }
+      // `key` is whatever else must stay the same between looks: which target the sheet was read as.
+      const key = result.key ?? null;
       const same =
-        previous !== null && result.corners.every((corner, i) => Math.hypot(corner.x - previous[i].x, corner.y - previous[i].y) <= agreeWithin);
+        previous !== null &&
+        key === previousKey &&
+        result.corners.every((corner, i) => Math.hypot(corner.x - previous[i].x, corner.y - previous[i].y) <= agreeWithin);
       agreed = same ? agreed + 1 : 1;
       previous = result.corners;
+      previousKey = key;
       return { locked: agreed >= needed, corners: result.corners };
     },
   };

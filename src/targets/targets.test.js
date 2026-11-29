@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createMapper } from '../calibration/calibration.js';
-import { finderOptions, frameAspect, getTarget, loadTargetId, printableTargetSvg, saveTargetId, sheetSizeMm, TARGETS } from '../calibration/targets.js';
+import { createTargetLock } from '../calibration/targetLock.js';
+import { finderOptions, frameAspect, frameShapes, getTarget, identifyTarget, loadTargetId, MARK_MM, nearestShape, printableTargetSvg, saveTargetId, sheetSizeMm, TARGETS } from '../calibration/targets.js';
+import { chooseView, fromView, toView, viewParams, WHOLE_VIEW } from '../calibration/view.js';
+import { DEFAULT_DETECTION_PARAMS } from '../detection/params.js';
 import { describeJudged, gameLabel, gameRules, judgeHit, scoreGame, cleanGame } from '../games/games.js';
 import { summarizeSession } from '../sessions/metrics.js';
 import { shapeBounds, shapeContains, smoothClosed } from './shapes.js';
@@ -213,5 +216,110 @@ describe('lining up on a tall frame', () => {
     // The outer ring is 80 mm out on a 180 mm square: 80/90 of the way from the middle to the edge.
     const edge = mapper.targetToImage(1, 0);
     expect(edge.x).toBeCloseTo(0.5 + 0.3 * (80 / 90), 9);
+  });
+});
+
+describe('corner marks', () => {
+  const all = Object.values(TARGETS);
+  const differing = (a, b) => a.marks.filter((mark, i) => mark !== b.marks[i]).length;
+
+  it('give every sheet that shares its shape with another exactly two marked corners', () => {
+    for (const shape of frameShapes()) {
+      if (shape.targets.length < 2) continue;
+      for (const target of shape.targets) expect(target.marks.filter(Boolean), target.id).toHaveLength(2);
+    }
+  });
+
+  it('differ in at least two corners between any two sheets of one shape, so one misread corner matches nothing', () => {
+    for (const shape of frameShapes()) {
+      for (const a of shape.targets) {
+        for (const b of shape.targets) if (a !== b) expect(differing(a, b), `${a.id} and ${b.id}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it('are printed, and sit inside the corners clear of where the finder looks for white paper', () => {
+    for (const target of all) {
+      const squares = printableTargetSvg(target).split(`width="${MARK_MM}" height="${MARK_MM}" fill="#000"`).length - 1;
+      expect(squares, target.id).toBe(target.marks.filter(Boolean).length);
+      // The finder samples from 10% along each side; a mark ends 13 mm from the corner.
+      expect((target.frameMm + MARK_MM) / Math.min(target.widthMm, target.heightMm), target.id).toBeLessThan(0.1);
+    }
+  });
+
+  it('name each sheet from its shape and marks', () => {
+    for (const target of all) {
+      expect(identifyTarget(frameAspect(target), target.marks, 'lr-10').id, target.id).toBe(target.id);
+    }
+    expect(nearestShape(1.3).targets.map((target) => target.id)).toContain('deer');
+    expect(nearestShape(0.95).targets.map((target) => target.id)).toEqual(['lr-10']);
+  });
+});
+
+describe('a closer view of a small sheet', () => {
+  const small = [
+    { x: 0.5, y: 0.2 },
+    { x: 0.7, y: 0.2 },
+    { x: 0.7, y: 0.6 },
+    { x: 0.5, y: 0.6 },
+  ];
+  const big = [
+    { x: 0.28, y: 0.2 },
+    { x: 0.72, y: 0.2 },
+    { x: 0.72, y: 0.55 },
+    { x: 0.28, y: 0.55 },
+  ];
+
+  it('is not used when the sheet already fills a good part of the picture, as in every session run so far', () => {
+    expect(chooseView(big)).toBe(WHOLE_VIEW);
+    expect(viewParams(DEFAULT_DETECTION_PARAMS, WHOLE_VIEW)).toBe(DEFAULT_DETECTION_PARAMS);
+  });
+
+  it('is the sheet with a margin round it, kept inside the picture', () => {
+    const view = chooseView(small);
+    expect(view.x).toBeCloseTo(0.48, 9);
+    expect(view.w).toBeCloseTo(0.24, 9);
+    expect(view.y).toBeCloseTo(0.16, 9);
+    expect(view.h).toBeCloseTo(0.48, 9);
+    const edge = chooseView(small.map((p) => ({ x: p.x + 0.29, y: p.y })));
+    expect(edge.x + edge.w).toBeLessThanOrEqual(1);
+  });
+
+  it('turns a point of the picture into a point of the view and back', () => {
+    const view = chooseView(small);
+    const inside = toView(view, { x: 0.6, y: 0.4 });
+    expect(inside.x).toBeCloseTo(0.5, 9);
+    expect(inside.y).toBeCloseTo(0.5, 9);
+    const back = fromView(view, inside);
+    expect(back.x).toBeCloseTo(0.6, 9);
+    expect(back.y).toBeCloseTo(0.4, 9);
+  });
+
+  it('keeps the limits of the detector the same amount of the real scene', () => {
+    const view = chooseView(small);
+    const params = viewParams(DEFAULT_DETECTION_PARAMS, view);
+    const area = view.w * view.h;
+    // 1% of the picture is this share of the view.
+    expect(params.maxAreaFraction * area).toBeCloseTo(DEFAULT_DETECTION_PARAMS.maxAreaFraction, 9);
+    expect(params.haloMin * view.w).toBeCloseTo(DEFAULT_DETECTION_PARAMS.haloMin, 9);
+    expect(params.redDelta).toBe(DEFAULT_DETECTION_PARAMS.redDelta);
+    // A view so small that a limit would pass all of it is capped.
+    expect(viewParams(DEFAULT_DETECTION_PARAMS, { x: 0, y: 0, w: 0.1, h: 0.1 }).maxCandidateFraction).toBe(0.9);
+  });
+});
+
+describe('finding the same sheet twice', () => {
+  const corners = [
+    { x: 0.2, y: 0.2 },
+    { x: 0.8, y: 0.2 },
+    { x: 0.8, y: 0.8 },
+    { x: 0.2, y: 0.8 },
+  ];
+
+  it('needs the sheet to be read as the same target both times', () => {
+    const lock = createTargetLock();
+    expect(lock.offer({ found: true, corners, key: 'deer' }).locked).toBe(false);
+    expect(lock.offer({ found: true, corners, key: 'rescue' }).locked).toBe(false);
+    expect(lock.offer({ found: true, corners, key: 'rescue' }).locked).toBe(true);
   });
 });

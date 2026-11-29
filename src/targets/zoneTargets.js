@@ -67,6 +67,7 @@ const DEER = {
   name: 'Deer',
   kind: 'zones',
   blurb: 'A buck, side-on. The heart and lungs are what count most.',
+  marks: [1, 1, 0, 0], // the two top corners
   maxPoints: 10,
   zones: [
     { id: 'heart', name: 'Heart', points: 10, role: 'top', shapes: [{ type: 'circle', cx: 22, cy: 19, r: 7 }], label: { x: 22, y: 19 } },
@@ -118,6 +119,7 @@ const RESCUE = {
   name: 'Rescue',
   kind: 'zones',
   blurb: 'A threat holding someone you must not hit. Hitting the friend costs 10.',
+  marks: [0, 0, 1, 1], // the two bottom corners
   maxPoints: 10,
   zones: [
     { id: 'spot', name: 'A marked spot on the threat', points: 10, role: 'spot', shapes: THREAT_SPOTS, label: { x: -18, y: -78 }, moreLabels: THREAT_SPOTS.slice(1).map((spot) => ({ x: spot.cx, y: spot.cy })) },
@@ -144,6 +146,7 @@ const DOTS = {
   name: 'Five dots',
   kind: 'zones',
   blurb: 'Five small targets on one sheet. The middle of a dot scores most.',
+  marks: [1, 0, 1, 0], // top-left and bottom-right
   maxPoints: 10,
   zones: [
     { id: 'centre', name: 'Middle of a dot', points: 10, role: 'top', shapes: DOT_CENTRES.map(([cx, cy]) => ({ type: 'circle', cx, cy, r: 9 })), label: { x: 0, y: 0 } },
