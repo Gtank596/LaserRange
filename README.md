@@ -515,10 +515,10 @@ This is the first run with marked sheets on paper, and the first real session th
 - **Each flash stayed lit 140 to 400 ms** as the camera saw it. How the cartridge was set off was not said this
   time; in every earlier run it was by finger.
 - **The last 10.7 seconds are 25 hits about 0.4 s apart, tracing a loop round the bull** at 40 to 60 mm from
-  it, while the bull was being called. From the export alone it cannot be told whether that was 25 quick
-  presses moved round the board, or a light held on and swept, which the app would then be cutting into
-  separate hits. **Open: Gabriel to say which.** If it was a held light, a moving lit dot is counted as many
-  hits, about one every 0.4 s.
+  it, while the bull was being called. The export alone cannot tell quick presses from a light held on and
+  swept, so Gabriel was asked: they were **separate presses**. So those are 25 flashes counted as 25 hits,
+  at about 2.5 presses a second, the fastest run of flashes counted so far. What the app does with a light
+  that is held on and moved has still not been tried.
 
 What this run does not show: that each hit was placed where it landed when seen through the closer view
 (Gabriel checked that by eye in an earlier run on the ring sheet at closer range, and did not say this time);
@@ -905,8 +905,8 @@ score, and distances can later be given in millimetres.
 - **Installed mode.** Camera behaviour in the home-screen app can differ from a Safari tab.
 - **Several sheets on the wall.** One session on paper with two sheets (see "Two sheets on the wall, on
   paper"). More than two, and hit placement through the closer view, are not checked.
-- **A light held on and moved.** One run ends with 25 hits tracing a loop. Whether those were separate presses
-  is not known; if not, a moving lit dot is being counted as many hits.
+- **A light held on and moved** has not been tried. (The 25 hits tracing a loop at the end of the run on two
+  sheets were separate presses, by Gabriel's report.)
 - **Two players.** A turn counts the hits the app sees. A shot that misses the sheet is not seen, so the count
   can fall behind the shots taken; the Pass button is the remedy. Not tried on the phone.
 - **Personal bests** rest on what the camera saw: "finished in 14 hits" is 14 hits counted.
