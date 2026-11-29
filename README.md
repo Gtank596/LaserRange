@@ -690,7 +690,8 @@ top of the session screen and remembered on the device.
   speak after a tap, so the tap on Start session says a silent word first. On the iPhone Gabriel reported
   hearing every call (Nov 29; which of Safari and the home-screen app was not said). If nothing is said the
   game still works from the screen, and the spoken call can be switched off under the game.
-- On a zone target the ordinary game is called Free aim in the picker.
+- On a zone target the ordinary game is called Free aim in the picker. Deer and Octagon have no other game,
+  and still show Free aim as a tile, so the Game card looks the same on every target.
 - A ring is named by its Bullseye value: "ring 5" is the ring that scores 5 in Bullseye. On the printed sheet
   each ring is 8 mm wide.
 - A saved session keeps its game and how it was set (`game: { id: 'ring', ring: 5 }`), and each hit keeps its

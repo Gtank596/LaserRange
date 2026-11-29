@@ -10,7 +10,7 @@ import { createFrameGrabber } from '../../camera/frameSampler.js';
 import { startVideoSession } from '../../camera/videoSession.js';
 import { confidenceWord, DEFAULT_DETECTION_PARAMS, DOT_LIMITS } from '../../detection/params.js';
 import { createFlashPipeline } from '../../detection/pipeline.js';
-import { availableGames, callables, callAfter, callBanner, cleanGame, describeJudged, firstCall, gameLabel, GOAL_ZONES, goalMarkLabel, isOver, isStateful, judgeHit, saveGame, spokenLine } from '../../games/games.js';
+import { callables, callAfter, callBanner, cleanGame, describeJudged, firstCall, gameLabel, GOAL_ZONES, goalMarkLabel, isOver, isStateful, judgeHit, saveGame, spokenLine } from '../../games/games.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
 import { createSkipCounter } from '../../sessions/skips.js';
@@ -274,7 +274,6 @@ export function sessionScreen(root) {
     $('#s-target-mode').value = options.targetMode;
     const target = getTarget(options.targetId);
     picker.set(options.game, options.targetMode !== 'none', target);
-    $('#s-game-title').textContent = availableGames(target).length > 1 ? 'Game' : 'Scoring';
     const saved = appState.calibration;
     const item = $('#s-cal');
     item.className = '';

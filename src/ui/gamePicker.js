@@ -117,8 +117,7 @@ function zonesHtml(target, enabled) {
 
 function html(game, target, enabled) {
   const ids = availableGames(target);
-  // A target with one game (the deer) has nothing to choose: just show its scoring.
-  if (ids.length === 1) return zonesHtml(target, enabled);
+  // A target with one game (the deer, the octagon) still shows it as a tile, so every target's card looks alike.
   const tiles = ids
     .map((id) => GAMES[id])
     .map((item) => {
