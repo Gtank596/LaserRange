@@ -4,6 +4,7 @@
 import { loadCalibration } from '../calibration/store.js';
 import { loadTargetId } from '../calibration/targets.js';
 import { loadGame } from '../games/games.js';
+import { EVERYDAY_DETECTION } from './detectionOptions.js';
 import { loadPlayers } from '../games/match.js';
 
 export const appState = {
@@ -21,15 +22,17 @@ export const appState = {
   cameraCheck: null,
 
   /**
-   * Choices made on the session screen, kept for the next session in this
-   * page load. Defaults are the everyday ones.
+   * What the next session runs with.
+   * source, wall, redDelta, dotLimit and targetMode are the detection settings:
+   * set on the Dev settings screen, kept only while the app is open, and the
+   * everyday ones otherwise (app/detectionOptions.js).
    * targetMode: 'auto' finds the printed target when the session starts,
    * 'saved' uses the corners placed by hand, 'none' counts hits without a target.
    * game: which game the next session plays, and how it is set.
    * targetId: which printed target the session looks for.
    * players: one player or two, and how two take turns (games/match.js).
    * These three are also remembered on the device (games/games.js, calibration/targets.js, games/match.js).
-   * @type {{ source: 'environment' | 'synthetic', redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string, players: ReturnType<typeof loadPlayers> }}
+   * @type {{ source: 'environment' | 'synthetic', wall: boolean, redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string, players: ReturnType<typeof loadPlayers> }}
    */
-  sessionOptions: { source: 'environment', redDelta: 60, dotLimit: 'normal', targetMode: 'auto', game: loadGame(), targetId: loadTargetId(), players: loadPlayers() },
+  sessionOptions: { ...EVERYDAY_DETECTION, game: loadGame(), targetId: loadTargetId(), players: loadPlayers() },
 };

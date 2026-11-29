@@ -1811,3 +1811,31 @@ details.card[open] > summary {
 .match-result .icon {
   color: var(--hit);
 }
+
+/* Start session, at the top of the Game card: for someone who has it all set already. */
+.quick-start {
+  display: inline-flex;
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* The card's heading is a small line of text: keep the button from pushing the card's content down. */
+  margin: -8px -4px -8px 0;
+  padding: 0;
+  border: 1px solid rgba(99, 212, 175, 0.45);
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.quick-start:active {
+  background: var(--action-pressed);
+}
+
+.quick-start .icon {
+  width: 20px;
+  height: 20px;
+}

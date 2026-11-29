@@ -113,7 +113,7 @@ function zonesHtml(target, enabled) {
   return `
     <ul class="zone-list" aria-label="Points for each part of the target">${rows}<li class="zone-list__row"><strong>0</strong><span>A miss</span></li></ul>
     ${target.decorNote ? `<p class="fine-print">${target.decorNote}</p>` : ''}
-    ${enabled ? '' : `<p class="fine-print">Target is set to “No target: count only” under Detection settings, so hits will be counted but not scored.</p>`}`;
+    ${enabled ? '' : `<p class="fine-print">Target is set to “No target: count only” in Dev settings, so hits will be counted but not scored.</p>`}`;
 }
 
 function html(game, target, enabled) {
@@ -163,7 +163,7 @@ function html(game, target, enabled) {
 
   return `
     <div class="game-tiles" role="radiogroup" aria-label="Game">${tiles}</div>
-    ${enabled ? ringPart : `<p class="fine-print">Games need the target. Target is set to “No target: count only” under Detection settings, so hits will be counted but not scored.</p>`}`;
+    ${enabled ? ringPart : `<p class="fine-print">Games need the target. Target is set to “No target: count only” in Dev settings, so hits will be counted but not scored.</p>`}`;
 }
 
 /**

@@ -44,7 +44,8 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Offline use: a service worker keeps a copy of each build on the device; opening the app asks the network first and falls back to the saved copy; the home screen shows whether a copy is saved | Built; 5 unit tests on how the file list is made. In a desktop browser with the server switched off, the built app reloaded, ran and saved a test-pattern session, and showed History. On the iPhone it was reported working, and a camera session was run and saved with no connection (see "A session with no connection") |
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
-| Dev settings: the camera check, the detection lab and the gift card, kept off the dashboard | Built |
+| Dev settings: the camera check, the detection lab, the gift card, and the detection settings a session runs with (source, sensitivity, dot size limit, target), kept off the dashboard and off the session screen | Built; checked in a desktop browser |
+| Quick start: a play button at the top of the Game card on the session screen, which starts the session as it is set | Built; checked in a desktop browser |
 | Targets: Rings (the first one), and three on a tall sheet scored by zones: Deer (heart 10, lungs 8, elsewhere 3, antlers included), Rescue (a threat holding someone who must not be hit: a marked spot on the threat 10, the rest of the threat's head 8, arm and body 5, the friend −10) and Five dots (middle of a dot 10, rest of a dot 6). Added Nov 29: Silhouette (a figure with rings on the chest: 11 on the X, then 10 down to 7, and 5 on the rest of the figure), Darts (a dartboard scored as darts is) and Octagon (three eight-sided boxes, one inside the next: 5, 3, 1; first called Practical, with letters on its zones). Then Carnival (a stall with ducks, bottles, cans and a star: 6, 8, 4 and 10). Chosen at the top of the session screen and on the print screen | Built; each run as a simulated session on the test pattern in a desktop browser (Silhouette and Octagon drawn and unit-tested only; Darts and Carnival also run as sessions). **Silhouette, Darts, Octagon and Carnival have not been printed.** **Deer has been printed and run once on the iPhone with the cartridge pressed by finger (Nov 29): the tall frame was found and 20 flashes were counted and placed (see "The deer on paper"). Rescue and Five dots have not been printed.** The print-scale note (95.2%) was confirmed as right for the ring sheet on Nov 28 |
 | Called shot, a game for Rings, Rescue and Five dots: the app calls one spot at a time at random (a ring, a marked spot on the threat, a dot), shows it and says it out loud; hitting it scores 10 and brings the next call | Built; run as simulated sessions on all three targets in a desktop browser, where the calls were also passed to the browser's speech. **On the iPhone Gabriel reported hearing every call (Nov 29); no session export from that run** |
 | Several sheets on the wall at once: each sheet carries black squares in two of its inner corners, the app finds every frame in the picture, reads the squares, and uses the sheet of the target chosen in the app; the others are ignored. Any arrangement | Built; run on a test pattern of four sheets side by side in a desktop browser, and on synthetic pictures in the unit tests. On paper: one session on the iPhone with two sheets in the picture, where the chosen sheet (Darts) was picked out and 56 hits were counted (see "Two sheets on the wall, on paper"). **More than two sheets has not been tried on paper** |
@@ -615,7 +616,23 @@ The dashboard carries only what a session needs: Start session, History, Print t
 safety. The first-run welcome goes straight to the dashboard on **I understand**.
 
 **Dev settings** (bottom of the dashboard) holds the tools used to build and test the app: the camera check, the
-detection lab, and the gift card. The hope is that the person the app is for never needs any of them.
+detection lab, the gift card, and the detection settings. The hope is that the person the app is for never
+needs any of them.
+
+**The detection settings** (Source, Sensitivity, Dot size limit, Target) were on the session screen until Nov 29
+and are now set in Dev settings, before a test. They are kept in memory only: closing the app puts them back
+to the everyday ones (rear camera, Normal, Normal, find the target automatically), so a test setup cannot be
+left on for long by accident. Every phone test described in this file that says "under Detection settings"
+now means there.
+
+**The session screen says nothing when it is ready.** It used to open with "Ready. Point the rear camera at the
+target, then start." Now the line at the top is only there when something is not as usual: the detection
+settings have been changed (it lists what, says so if the session will be simulated, and links to Dev
+settings), or a session could not start or was stopped.
+
+**Quick start.** The Game card has a round play button in its top right corner, in line with its heading. It
+does what Start session at the bottom of the screen does, for someone who has the target and game set already
+and does not want to scroll.
 
 There is no guide in the app. A printable quick guide was built on Nov 28 and removed the same day: Gabriel
 will be there to show how the app works, and an in-app tutorial is planned for when the rest of the app is
@@ -954,7 +971,8 @@ score, and distances can later be given in millimetres.
 - Placing the corners by hand (the old calibrate screen) is kept as a fallback, reached from the "could not find
   the target" message. Corners saved there are used by the next session, and only with the source and picture
   size they were made with.
-- Under Detection settings a session can also be told to use no target at all, for tests with a bare LED.
+- In Dev settings, under Detection settings, a session can also be told to use no target at all, for tests
+  with a bare LED.
 - With a target in use, detection watches only the target area, so movement elsewhere is ignored. The limits on
   how big a spot may be stay shares of the whole picture.
 

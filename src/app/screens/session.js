@@ -23,6 +23,7 @@ import { mountGamePicker } from '../../ui/gamePicker.js';
 import { mountTargetPicker } from '../../ui/targetPicker.js';
 import { targetLegend, targetOverlaySvg } from '../../ui/targetOverlay.js';
 import { BUILD_ID } from '../build.js';
+import { unusualDetection } from '../detectionOptions.js';
 import { appState } from '../state.js';
 import { createVoice } from '../voice.js';
 import { keepAwake } from '../wakeLock.js';
@@ -113,7 +114,7 @@ export function sessionScreen(root) {
         </section>
 
         <section class="card" aria-labelledby="s-game-title">
-          <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2></div>
+          <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2><button class="quick-start" id="s-quick" type="button" aria-label="Start session now" title="Start session now">${icons.play}</button></div>
           <div class="stack" id="s-game"></div>
         </section>
 
@@ -130,44 +131,6 @@ export function sessionScreen(root) {
             <li>${icons.circle}<span>Keep this screen open <small>Locking the phone or switching apps ends the session.</small></span></li>
           </ul>
         </section>
-
-        <details class="card" id="s-options">
-          <summary>Detection settings</summary>
-          <div class="controls" style="margin-top:12px">
-            <div class="field">
-              <label for="s-source">Source</label>
-              <select id="s-source">
-                <option value="environment">Rear camera</option>
-                <option value="synthetic">Test pattern (simulated)</option>
-                <option value="synthetic-wall">Test pattern: all sheets on a wall</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="s-sensitivity">Sensitivity</label>
-              <select id="s-sensitivity">
-                <option value="60">Normal</option>
-                <option value="35">High</option>
-                <option value="90">Low</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="s-dot">Dot size limit</label>
-              <select id="s-dot">
-                <option value="normal">Normal (1% of view)</option>
-                <option value="large">Large (5% of view)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="s-target-mode">Target</label>
-              <select id="s-target-mode">
-                <option value="auto">Find it automatically</option>
-                <option value="saved">Corners placed by hand</option>
-                <option value="none">No target: count only</option>
-              </select>
-            </div>
-          </div>
-          <p class="fine-print" style="margin-top:12px">Leave these alone for everyday use. “Large” and “No target” are for testing with a bare LED. The test pattern draws its own flashes and is saved as a simulated session.</p>
-        </details>
 
         <button class="btn btn--primary btn--block" id="s-start" type="button">${icons.play}Start session</button>
         <p class="fine-print">LaserRange only watches a target for flashes of light. It cannot tell whether a firearm is unloaded or safe. That check is always yours.</p>
@@ -255,6 +218,7 @@ export function sessionScreen(root) {
   }
 
   function setStatus(kind, title, detail = '') {
+    statusEl.hidden = false;
     const icon = kind === 'ok' ? icons.check : kind === 'error' ? icons.alert : icons.info;
     statusEl.className = `banner${kind === 'ok' ? ' banner--ok' : kind === 'error' ? ' banner--error' : ''}`;
     statusEl.innerHTML = `${icon}<span><strong></strong> <span></span></span>`;
@@ -321,7 +285,7 @@ export function sessionScreen(root) {
       <label class="toggle"><input type="checkbox" id="s-turn-voice"${players.voice ? ' checked' : ''} /><span>Say whose turn it is out loud</span></label>
       <p class="fine-print">${
         options.targetMode === 'none'
-          ? 'Two players need the target. Target is set to “No target: count only” under Detection settings, so hits will only be counted.'
+          ? 'Two players need the target. Target is set to “No target: count only” in Dev settings, so hits will only be counted.'
           : `${matchRules(players, game)} A turn counts the hits the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`
       }</p>`;
     $('#s-players').innerHTML = `<div class="actions" role="radiogroup" aria-label="How many players">${choice(1, 'One player')}${choice(2, 'Two players')}</div>${settings}`;
@@ -359,10 +323,6 @@ export function sessionScreen(root) {
   });
 
   function renderSetup() {
-    $('#s-source').value = options.source === 'synthetic' && options.wall ? 'synthetic-wall' : options.source;
-    $('#s-sensitivity').value = String(options.redDelta);
-    $('#s-dot').value = options.dotLimit;
-    $('#s-target-mode').value = options.targetMode;
     const target = getTarget(options.targetId);
     picker.set(options.game, options.targetMode !== 'none', target);
     renderPlayers();
@@ -370,26 +330,23 @@ export function sessionScreen(root) {
     const item = $('#s-cal');
     item.className = '';
     if (options.targetMode === 'none') {
-      item.innerHTML = `${icons.circle}<span>No target: hits are counted, not scored <small>Chosen under Detection settings.</small></span>`;
+      item.innerHTML = `${icons.circle}<span>No target: hits are counted, not scored <small>Chosen in <a href="#/dev">Dev settings</a>.</small></span>`;
     } else if (options.targetMode === 'saved') {
       item.innerHTML =
         placed && placed.source === options.source
-          ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(placed.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`
-          : `${icons.circle}<span>No corners have been placed by hand${placed ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” under Detection settings.</small></span>`;
+          ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(placed.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” in <a href="#/dev">Dev settings</a>.</small></span>`
+          : `${icons.circle}<span>No corners have been placed by hand${placed ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” in <a href="#/dev">Dev settings</a>.</small></span>`;
     } else {
       item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. Other sheets can stay on the wall beside it: the app picks out the one chosen above by the marks in its corners. If it cannot find it, you can still count hits without scores.</small></span>`;
     }
-    setStatus('info', 'Ready.', options.source === 'synthetic' ? 'The test pattern is selected: this will be a simulated session.' : 'Point the rear camera at the target, then start.');
-  }
-
-  function readOptions() {
-    // The two test patterns are one source: one sheet, or all of them side by side.
-    const chosenSource = $('#s-source').value;
-    options.source = chosenSource === 'synthetic-wall' ? 'synthetic' : chosenSource;
-    options.wall = chosenSource === 'synthetic-wall';
-    options.redDelta = Number($('#s-sensitivity').value);
-    options.dotLimit = $('#s-dot').value;
-    options.targetMode = $('#s-target-mode').value;
+    // Nothing is said when a session will run as usual. Only a setup changed in Dev settings is worth a line here.
+    const unusual = unusualDetection(options);
+    if (unusual.length) {
+      setStatus('info', 'Not the everyday settings.', `${unusual.join(' · ')}.${options.source === 'synthetic' ? ' This will be a simulated session.' : ''} `);
+      statusEl.querySelector('span span').insertAdjacentHTML('beforeend', '<a href="#/dev">Dev settings</a>');
+    } else {
+      statusEl.hidden = true;
+    }
   }
 
   // --- finding the target --------------------------------------------------
@@ -513,7 +470,6 @@ export function sessionScreen(root) {
   /** Opens the camera, then finds the target (or not, as the settings say) and begins counting. */
   async function start() {
     if (live || finding || starting) return;
-    readOptions();
     // A browser only lets a page speak if it first does so from a tap. This is that tap.
     const chosen = cleanGame(options.game, getTarget(options.targetId));
     // Two players, when there is a target to score them on (games/match.js).
@@ -1132,6 +1088,8 @@ export function sessionScreen(root) {
   };
 
   $('#s-start').addEventListener('click', start);
+  // The same thing, at the top of the Game card, for someone who has it all set already.
+  $('#s-quick').addEventListener('click', start);
   $('#s-stop').addEventListener('click', () => finish('user'));
   $('#s-pause').addEventListener('click', () => setPaused(!live?.paused));
   $('#s-pass').addEventListener('click', pass);
@@ -1150,17 +1108,8 @@ export function sessionScreen(root) {
     }
   });
   $('#s-find-cancel').addEventListener('click', () => cancelFinding('user'));
-  for (const id of ['#s-source', '#s-target-mode']) {
-    $(id).addEventListener('change', () => {
-      readOptions();
-      renderSetup();
-    });
-  }
   document.addEventListener('visibilitychange', onVisibility);
 
-  // Open the settings straight away when they are not the everyday ones, so a
-  // test setup left over from last time is not hidden.
-  if (options.source !== 'environment' || options.redDelta !== 60 || options.dotLimit !== 'normal' || options.targetMode !== 'auto') $('#s-options').open = true;
   renderSetup();
 
   return () => {
