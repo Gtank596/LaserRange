@@ -2186,9 +2186,26 @@ details.card[open] > summary {
 
 .list-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   margin-top: var(--space-2);
+}
+
+.list-head__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Search and filter for the sessions: closed until its button is pressed. */
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.filter .link-button {
+  align-self: flex-start;
 }
 
 .day-head {

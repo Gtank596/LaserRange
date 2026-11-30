@@ -3,6 +3,7 @@ import { matchSetup } from '../../games/match.js';
 import { summarizeSession } from '../../sessions/metrics.js';
 import { allBests, buildProgress, sessionResult, sessionTitle } from '../../sessions/progress.js';
 import { describePerformance } from '../../sessions/records.js';
+import { activeFilters, cleanFilter, filterChoices, filterSessions, NO_FILTER, ORDER_CHOICES, PLAYER_CHOICES, WHEN_CHOICES } from '../../sessions/search.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
 import { attachSessionCharts } from '../../ui/sessionCharts.js';
@@ -18,7 +19,8 @@ import { attachProgressChart, progressChartHtml } from '../../ui/trendChart.js';
 //   opens on the game played most recently.
 // - Bests: the record for each game that has one. Each links to its session.
 // - Sessions, by day, newest first. A row is the target's picture, what was
-//   played, and how it came out.
+//   played, and how it came out. A button beside the heading opens a panel to
+//   search and filter them (sessions/search.js).
 // Nothing is said that the screen itself shows: no count of sessions in a
 // sentence, no notes on how a chart is worked out beyond one line under it.
 
@@ -32,9 +34,14 @@ const storageProblemHtml = (error) => `
 /** Bests shown before the rest are folded away, and sessions shown before the older ones are. */
 const BESTS_SHOWN = 4;
 const SESSIONS_SHOWN = 12;
+/** Sessions shown from a search before the rest are folded away. */
+const FOUND_SHOWN = 40;
 
 /** The game the Progress chart was last set to, kept while the app is open. */
 let chosenProgress = { key: null, measure: null };
+/** The search and filter, and whether its panel is open: kept while the app is open, so they are still there after looking at a session. */
+let historyFilter = { ...NO_FILTER };
+let filterOpen = false;
 
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
@@ -100,27 +107,52 @@ function bestsHtml(bests) {
     </section>`;
 }
 
-/** The Progress card's frame: which game, which measure, and a place for the chart. */
+const optionsHtml = (choices, chosen) => choices.map((choice) => `<option value="${choice.value}"${choice.value === chosen ? ' selected' : ''}>${choice.label}</option>`).join('');
+
+/**
+ * The Progress card: a list of games, a place for the list of measures, and a
+ * place for the chart. The list of games is drawn once and left alone. A list
+ * that has just been used is never drawn again or given the focus by the app:
+ * on the iPhone either makes its picker open a second time.
+ */
 function progressHtml(progress, chosen) {
   if (!progress.series.length) return '';
   const series = progress.series.find((item) => item.key === chosen.key) ?? progress.series[0];
-  const measure = series.measures.find((item) => item.key === chosen.measure) ?? series.measures[0];
-  const option = (value, label, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${label}</option>`;
   return `
     <section class="card trend" aria-labelledby="h-progress-title">
       <div class="card__head"><h2 class="card__title" id="h-progress-title">Progress</h2></div>
-      <div class="controls${series.measures.length > 1 ? '' : ' controls--one'}">
+      <div class="controls" id="h-progress-controls">
         <div class="field">
           <label for="h-combo">Game</label>
-          <select id="h-combo">${progress.series.map((item) => option(item.key, item.label, item.key === series.key)).join('')}</select>
+          <select id="h-combo">${optionsHtml(progress.series.map((item) => ({ value: item.key, label: item.label })), series.key)}</select>
         </div>
-        ${
-          series.measures.length > 1
-            ? `<div class="field"><label for="h-measure">Shown</label><select id="h-measure">${series.measures.map((item) => option(item.key, item.title, item.key === measure.key)).join('')}</select></div>`
-            : ''
-        }
+        <div class="field" id="h-measure-field">
+          <label for="h-measure">Shown</label>
+          <select id="h-measure"></select>
+        </div>
       </div>
-      <div id="h-chart">${progressChartHtml(measure, series.label)}</div>
+      <div id="h-chart"></div>
+    </section>`;
+}
+
+/** The search and filter panel, as the filter is set. Drawn once: after that only its values are read. */
+function filterHtml(sessions, filter) {
+  const choices = filterChoices(sessions);
+  return `
+    <section class="card filter" id="h-filter" aria-label="Search and filter the sessions"${filterOpen ? '' : ' hidden'}>
+      <div class="field">
+        <label for="f-text">Search</label>
+        <input id="f-text" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A target, a game, a name, a day" value="${filter.text.replace(/"/g, '&quot;')}" />
+      </div>
+      <div class="controls">
+        <div class="field"><label for="f-target">Target</label><select id="f-target">${optionsHtml([{ value: 'all', label: 'Any target' }, ...choices.targets], filter.target)}</select></div>
+        <div class="field"><label for="f-game">Game</label><select id="f-game">${optionsHtml([{ value: 'all', label: 'Any game' }, ...choices.games], filter.game)}</select></div>
+        <div class="field"><label for="f-players">Players</label><select id="f-players">${optionsHtml(PLAYER_CHOICES, filter.players)}</select></div>
+        <div class="field"><label for="f-when">When</label><select id="f-when">${optionsHtml(WHEN_CHOICES, filter.when)}</select></div>
+        <div class="field"><label for="f-order">Order</label><select id="f-order">${optionsHtml(ORDER_CHOICES, filter.order)}</select></div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="f-bests"${filter.bests ? ' checked' : ''} /><span>Only sessions that hold a best</span></label>
+      <button class="link-button" id="f-clear" type="button" hidden>Clear the search and filters</button>
     </section>`;
 }
 
@@ -129,7 +161,7 @@ export function historyScreen(root) {
     <main class="screen">
       <header class="app-bar"><a class="back-link" href="#/">${icons.back}Home</a></header>
       <h1 class="screen-title">History</h1>
-      <div class="stack" id="h-body" aria-live="polite"><p class="fine-print">Loading…</p></div>
+      <div class="stack" id="h-body"><p class="fine-print">Loading…</p></div>
     </main>`;
   const body = root.querySelector('#h-body');
   let disposed = false;
@@ -151,33 +183,95 @@ export function historyScreen(root) {
       const progress = buildProgress(sessions);
       const bests = allBests(sessions);
       const bestIds = new Set(bests.map((best) => best.sessionId));
-      const recent = sessions.slice(0, SESSIONS_SHOWN);
-      const older = sessions.slice(SESSIONS_SHOWN);
       body.innerHTML = `
         <div id="h-progress">${progressHtml(progress, chosenProgress)}</div>
         ${bestsHtml(bests)}
-        <div class="list-head"><h2 class="card__title">Sessions</h2><span class="trend__count">${sessions.length}</span></div>
-        ${sessionDaysHtml(recent, bestIds)}
-        ${older.length ? `<details class="more"><summary>${older.length} older</summary>${sessionDaysHtml(older, bestIds)}</details>` : ''}`;
+        <div class="list-head">
+          <h2 class="card__title">Sessions</h2>
+          <span class="list-head__side">
+            <span class="trend__count" id="h-count" aria-live="polite"></span>
+            <button class="icon-btn icon-btn--small" id="h-filter-toggle" type="button" aria-controls="h-filter" aria-expanded="${filterOpen}" aria-label="Search and filter" title="Search and filter">${icons.search}</button>
+          </span>
+        </div>
+        ${filterHtml(sessions, historyFilter)}
+        <div class="stack" id="h-list"></div>`;
+      const $ = (selector) => body.querySelector(selector);
 
-      /** Draws the Progress card for the game and measure chosen, and makes its chart respond. */
-      const showProgress = () => {
-        const holder = body.querySelector('#h-progress');
-        holder.innerHTML = progressHtml(progress, chosenProgress);
+      // --- Progress ---
+
+      /** Draws the chart for the game and measure chosen, and the list of measures when the game has changed. */
+      const showProgress = ({ measuresToo }) => {
+        if (!progress.series.length) return;
         const series = progress.series.find((item) => item.key === chosenProgress.key) ?? progress.series[0];
-        if (!series) return;
         const measure = series.measures.find((item) => item.key === chosenProgress.measure) ?? series.measures[0];
-        attachProgressChart(holder.querySelector('#h-chart'), measure);
+        if (measuresToo) {
+          // A game with one measure has nothing to choose: the list of games takes the whole row.
+          const several = series.measures.length > 1;
+          $('#h-measure-field').hidden = !several;
+          $('#h-progress-controls').classList.toggle('controls--one', !several);
+          $('#h-measure').innerHTML = optionsHtml(series.measures.map((item) => ({ value: item.key, label: item.title })), measure.key);
+        }
+        $('#h-chart').innerHTML = progressChartHtml(measure, series.label);
+        attachProgressChart($('#h-chart'), measure);
       };
-      body.querySelector('#h-progress').addEventListener('change', (event) => {
+      $('#h-progress').addEventListener('change', (event) => {
         const select = /** @type {HTMLSelectElement} */ (event.target);
-        if (select.id === 'h-combo') chosenProgress = { key: select.value, measure: null };
-        else if (select.id === 'h-measure') chosenProgress = { ...chosenProgress, key: body.querySelector('#h-combo').value, measure: select.value };
-        else return;
-        showProgress();
-        body.querySelector(`#${select.id}`)?.focus();
+        if (select.id === 'h-combo') {
+          chosenProgress = { key: select.value, measure: null };
+          showProgress({ measuresToo: true });
+        } else if (select.id === 'h-measure') {
+          chosenProgress = { key: $('#h-combo').value, measure: select.value };
+          showProgress({ measuresToo: false });
+        }
       });
-      showProgress();
+      showProgress({ measuresToo: true });
+
+      // --- the list, searched and filtered ---
+
+      /** Draws the sessions the filter lets through, and says how many that is. Leaves the filter's own controls alone. */
+      const showList = () => {
+        const active = activeFilters(historyFilter);
+        const found = filterSessions(sessions, historyFilter, { bestIds });
+        // Unfiltered, the first screenful shows and the rest is folded away. A search shows more of what it found.
+        const shown = active ? FOUND_SHOWN : SESSIONS_SHOWN;
+        const first = found.slice(0, shown);
+        const rest = found.slice(shown);
+        $('#h-count').textContent = active ? `${found.length} of ${sessions.length}` : String(sessions.length);
+        $('#h-filter-toggle').classList.toggle('icon-btn--on', active > 0);
+        $('#f-clear').hidden = active === 0 && historyFilter.order === 'new';
+        $('#h-list').innerHTML = found.length
+          ? `${sessionDaysHtml(first, bestIds)}${rest.length ? `<details class="more"><summary>${rest.length} ${active ? 'more' : 'older'}</summary>${sessionDaysHtml(rest, bestIds)}</details>` : ''}`
+          : `<section class="card empty">${icons.search}<h2>No session matches</h2><p>Try fewer words, or clear the filters.</p></section>`;
+      };
+      const readFilter = () => {
+        historyFilter = cleanFilter({
+          text: $('#f-text').value,
+          target: $('#f-target').value,
+          game: $('#f-game').value,
+          players: $('#f-players').value,
+          when: $('#f-when').value,
+          order: $('#f-order').value,
+          bests: $('#f-bests').checked,
+        });
+        showList();
+      };
+      $('#h-filter').addEventListener('input', readFilter);
+      $('#h-filter').addEventListener('change', readFilter);
+      $('#f-clear').addEventListener('click', () => {
+        historyFilter = { ...NO_FILTER };
+        $('#f-text').value = '';
+        for (const [id, value] of [['f-target', 'all'], ['f-game', 'all'], ['f-players', 'any'], ['f-when', 'any'], ['f-order', 'new']]) $(`#${id}`).value = value;
+        $('#f-bests').checked = false;
+        showList();
+      });
+      $('#h-filter-toggle').addEventListener('click', () => {
+        filterOpen = !filterOpen;
+        $('#h-filter').hidden = !filterOpen;
+        $('#h-filter-toggle').setAttribute('aria-expanded', String(filterOpen));
+        // The search box is where one starts: a text box takes the focus without opening anything.
+        if (filterOpen) $('#f-text').focus();
+      });
+      showList();
     })
     .catch((error) => {
       if (!disposed) body.innerHTML = storageProblemHtml(error);

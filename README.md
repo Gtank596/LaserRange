@@ -712,6 +712,22 @@ settings), or a session could not start or was stopped.
   first twelve show; the rest are folded under "N older".
 - **Taken out:** the paragraph under each chart, the notes about which sessions a chart left out, and the
   sentence counting the sessions (the count is beside the heading).
+- **Search and filter.** A button with a magnifying glass, beside the Sessions heading, opens a panel: a
+  search box (words are looked for in the target, the game, the result, the players' names and the day, in
+  any order), and lists for the target, the game, one player or two, how long ago (today, the last 7 days,
+  the last 30), and newest or oldest first, plus a box for "only sessions that hold a best". The list
+  underneath changes as each is set, and the count beside the heading reads "2 of 9". Only the targets and
+  games that have been played are offered. The button is filled while anything is narrowing the list, so a
+  filter left on shows with the panel closed. The filter is not saved: it lasts while the app is open, so
+  it is still there after opening a session and coming back (`src/sessions/search.js`).
+- **A list that reopened by itself** (found by Gabriel on the iPhone, Nov 30): choosing a game or a measure
+  in the Progress card brought the picker straight back up, until the same thing was chosen twice. The app
+  was drawing the list again after each choice and then putting the focus back on it, and on the iPhone
+  focus on a list opens its picker. The list is now drawn once and left alone, and the app never gives a
+  list the focus. The same habit was in the Players card (turn length, hits each), the print screen (bar
+  length) and Dev settings (after "Back to the everyday settings"), and was taken out there too.
+  **Not confirmed on the iPhone yet:** a desktop browser does not open a list on focus, so the fix was
+  checked there only by seeing that the list is the same element after a choice and is never given the focus.
 - The numbers are `src/sessions/progress.js`; the chart is `src/ui/trendChart.js`.
 - **Not verified:** on the phone, or with real sessions. Checked in a desktop browser with ten made-up
   sessions across four games, since removed.

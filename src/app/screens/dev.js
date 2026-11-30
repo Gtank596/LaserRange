@@ -102,7 +102,6 @@ export function devScreen(root) {
   $('#dev-detect-reset').addEventListener('click', () => {
     resetDetection(options);
     showDetection();
-    $('#dev-source').focus();
   });
 
   showDetection();

@@ -51,14 +51,20 @@ export function printScreen(root) {
   const $ = (selector) => root.querySelector(selector);
   const select = /** @type {HTMLSelectElement} */ ($('#bar-length'));
 
-  /** Shows the length the bar is taken to be, in the list and in the line that opens it. */
-  function showSize(note = '') {
+  // The list of lengths is filled once. A list that is being used is never drawn again or given the focus
+  // by the app: on the iPhone either makes its picker open a second time.
+  {
     const barMm = loadBarMm() ?? USUAL_BAR_MM;
     const choices = barChoices();
     // A length saved before this list existed (typed in millimetres) is kept, and offered as itself.
     if (!choices.some((choice) => choice.mm === barMm)) choices.push({ mm: barMm, label: `${barMm} mm, entered earlier`, usual: false });
     choices.sort((a, b) => a.mm - b.mm);
     select.innerHTML = choices.map((choice) => `<option value="${choice.mm}"${choice.mm === barMm ? ' selected' : ''}>${choice.label}</option>`).join('');
+  }
+
+  /** Says the length the bar is taken to be, in the line that opens the section and under the list. */
+  function showSize(note = '') {
+    const barMm = loadBarMm() ?? USUAL_BAR_MM;
     $('#print-size-summary').textContent = `Print size: the bar at ${barMm === CHECK_BAR_MM ? '50 mm' : `${inchFraction(barMm)} in`}${barIsUsual() ? '' : ', as chosen'}`;
     const percent = Math.round((barMm / CHECK_BAR_MM) * 1000) / 10;
     $('#bar-status').textContent = `${note}That is a sheet at ${percent}% of full size. It applies to sessions run from now on, on this device.`;
@@ -81,8 +87,8 @@ export function printScreen(root) {
       showSize('Saved. ');
     } else {
       showSize('This browser would not store it (private browsing can cause this), so the usual size is still in use. ');
+      select.value = String(USUAL_BAR_MM);
     }
-    select.focus();
   });
   showSize();
 }

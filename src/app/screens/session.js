@@ -328,6 +328,13 @@ export function sessionScreen(root) {
       // Without the saved sessions there are no bests to show; everything else works.
     });
 
+  /** How a match will be decided, as the players are set now, for the line under the Players card's settings. */
+  function playersRules() {
+    if (options.targetMode === 'none') return 'Two players need the target. Target is set to “No target: count only” in Dev settings, so hits will only be counted.';
+    const game = cleanGame(options.game, getTarget(options.targetId));
+    return `${matchRules(options.players, game)} A turn counts the hits the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`;
+  }
+
   /** The Players card: one player or two, and for two, their names and how they take turns. */
   function renderPlayers() {
     const players = options.players;
@@ -348,11 +355,7 @@ export function sessionScreen(root) {
         ${hasEnd(game) ? '' : `<div class="field"><label for="s-each">Hits each</label><select id="s-each">${HITS_EACH_CHOICES.map((count) => option(count, `${count} hits`, players.hitsEach)).join('')}</select></div>`}
       </div>
       <label class="toggle"><input type="checkbox" id="s-turn-voice"${players.voice ? ' checked' : ''} /><span>Say whose turn it is out loud</span></label>
-      <p class="fine-print">${
-        options.targetMode === 'none'
-          ? 'Two players need the target. Target is set to “No target: count only” in Dev settings, so hits will only be counted.'
-          : `${matchRules(players, game)} A turn counts the hits the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`
-      }</p>`;
+      <p class="fine-print" id="s-players-rules">${playersRules()}</p>`;
     $('#s-players').innerHTML = `<div class="actions" role="radiogroup" aria-label="How many players">${choice(1, 'One player')}${choice(2, 'Two players')}</div>${settings}`;
   }
 
@@ -379,12 +382,15 @@ export function sessionScreen(root) {
   });
   $('#s-players').addEventListener('change', (event) => {
     const el = /** @type {HTMLInputElement | HTMLSelectElement} */ (event.target);
-    if (el.id === 's-turn') setPlayers({ turn: el.value === 'all' ? 'all' : Number(el.value) });
-    else if (el.id === 's-each') setPlayers({ hitsEach: Number(el.value) });
-    else if (el.id === 's-turn-voice') setPlayers({ voice: /** @type {HTMLInputElement} */ (el).checked });
+    // A list that has just been used is left as it is: drawing it again, or giving it the focus, makes the
+    // iPhone open its picker a second time. Only the words under the settings change.
+    if (el.id === 's-turn') setPlayers({ turn: el.value === 'all' ? 'all' : Number(el.value) }, false);
+    else if (el.id === 's-each') setPlayers({ hitsEach: Number(el.value) }, false);
+    else if (el.id === 's-turn-voice') setPlayers({ voice: /** @type {HTMLInputElement} */ (el).checked }, false);
     // A name left empty goes back to "Player 1".
-    else if (el.matches?.('[data-name]')) renderPlayers();
-    if (el.id) $(`#${el.id}`)?.focus();
+    else if (el.matches?.('[data-name]')) return renderPlayers();
+    const rules = $('#s-players-rules');
+    if (rules) rules.textContent = playersRules();
   });
 
   function renderSetup() {
