@@ -40,7 +40,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Live session: finds the printed target when it starts and lines itself up (no separate calibration step), counts each flash once, places it on the target and scores it, asks the phone to keep its screen awake. If the target is not found within 5 seconds: try again, count without scores, or use corners placed by hand | Built; run on the test pattern in a desktop browser, with and without a calibration, and twice on the iPhone without a calibration (see "A session on the phone" and "A session with no connection"). **A scored session on a printed target has not been run** |
 | Pause and resume: counting and the session clock stop, the camera stays open, and resuming starts with the 2-second warm-up again | Built; 6 unit tests on the clock. In a desktop browser on the test pattern the clock stood still while paused, nothing was counted, and hits were counted again after resuming. Run once on the iPhone (see "A paused session on the phone") |
 | Saved sessions (IndexedDB on the device) and History: list, one session in full, a tally of what was seen but not counted and why, copy as JSON, delete | Built; 15 unit tests against a stand-in database, and saved, reloaded and deleted in a desktop browser. On the iPhone two sessions were saved and exported from History. **Whether they survive closing the app or restarting the phone is not recorded** |
-| Trend charts in History: accuracy, group size and hits per session, oldest to newest, simulated sessions left out | Built; 13 unit tests on which sessions go into which chart and where the points are drawn. Checked in a desktop browser with made-up records, since removed. **Not seen on the iPhone, and never with real scored sessions** |
+| History: one Progress chart for a chosen game on a chosen target (by the measure that game is judged on, and group size where that means something), the bests, and the sessions by day with each one's target, game and result | Rebuilt Nov 30 from three stacked charts (accuracy, group size, hits per session) and a plain list. Unit tests on which sessions go on which chart, the bests, and the words on each row. Checked in a desktop browser with made-up records, since removed. **Not seen on the iPhone** |
 | Offline use: a service worker keeps a copy of each build on the device; opening the app asks the network first and falls back to the saved copy; the home screen shows whether a copy is saved | Built; 5 unit tests on how the file list is made. In a desktop browser with the server switched off, the built app reloaded, ran and saved a test-pattern session, and showed History. On the iPhone it was reported working, and a camera session was run and saved with no connection (see "A session with no connection") |
 | First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
@@ -693,6 +693,29 @@ settings), or a session could not start or was stopped.
   what was not counted: a simulated session in which the app refused one flash for staying lit, which was
   saved, listed in its place and marked; and a saved session deleted from History through the question.
 
+**History** (Nov 30) was rebuilt to match:
+
+- **Progress, at the top:** one chart, where there were three one above the other. A list picks the game and
+  target ("Rings · Bullseye", "Darts · 301"); it opens on the one played most recently. The chart shows the
+  measure that game is judged on, the same one its personal best uses: the share of the points for Bullseye,
+  Ring hunt and Free aim, hits to finish for 301 and Clear the stall, seconds a call for Called shot. For the
+  first three a second list switches to group size. Above the plot: the best and the latest. Touching the
+  plot names the session under it, with a link. One line under it says what the number is.
+  The old accuracy chart was Bullseye on the ring target only; every game now has a chart once it has been
+  played twice. The chart of hits per session is gone: it said how long a session was, not how it went.
+- **Bests:** the record for each game on each target that has one, most recently set first, each a link to the
+  session it was set in. The first four show; the rest are folded under "N more".
+- **Sessions, by day** ("Today", "Yesterday", then the date), newest first. Each row has a small picture of its
+  target, what was played ("Rings · Ring hunt 5"), the time, and how it came out in the game's own terms
+  ("88 of 100 points", "Finished in 7 hits", "Dad won · Gabriel 70 points, Dad 90 points"). A row is marked
+  "Best" if the session holds a record, "2 players" for a match, and "Simulated" for the test pattern. The
+  first twelve show; the rest are folded under "N older".
+- **Taken out:** the paragraph under each chart, the notes about which sessions a chart left out, and the
+  sentence counting the sessions (the count is beside the heading).
+- The numbers are `src/sessions/progress.js`; the chart is `src/ui/trendChart.js`.
+- **Not verified:** on the phone, or with real sessions. Checked in a desktop browser with ten made-up
+  sessions across four games, since removed.
+
 **Quick start.** The Game card has a round play button in its top right corner, in line with its heading. It
 does what Start session at the bottom of the screen does, for someone who has the target and game set already
 and does not want to scroll.
@@ -898,9 +921,8 @@ too; Gabriel found that and asked for them to be separate.
 - A saved session keeps its game and how it was set (`game: { id: 'ring', ring: 5 }`), and each hit keeps its
   place on the target and the ring it landed on (`score`), plus what it was worth in the game (`points`) when
   the game is not Bullseye. A session saved before games existed has no `game` and is read as Bullseye.
-- History's accuracy chart uses Bullseye sessions only, and says how many sessions of another game it left
-  out: a percentage under different rules does not belong on the same line. Hits per session and group size
-  use every session.
+- History keeps each game on each target to a chart of its own (see "History"): a percentage under one
+  game's rules does not belong on the same line as another's.
 - Without a target ("No target: count only", or when the target is not found and Count only is chosen) there
   is no game: hits are only counted.
 - Adding a game means adding it to `src/games/games.js` (its rules, its words) and, if it needs a setting, to
@@ -933,8 +955,8 @@ Players: their names (the first goes first), how long a turn is, and how many hi
 - **Pass.** A turn counts the hits the app sees. A shot that misses the sheet altogether is not seen and cannot
   be counted, so there is a Pass button that hands the turn over. Hits not taken are still that player's.
 - **Saved** as `players: { names, turn, hitsEach }` on the session and `player: 0 | 1` on each hit. The result
-  shows the winner and each player's numbers, and the hit list says whose each hit was. History's accuracy
-  chart treats a Bullseye match as one session of all its hits.
+  shows the winner and each player's numbers, and the hit list says whose each hit was. On History's Progress
+  chart each player's part of a match is a point of its own, with their name.
 - Two players need a target: with "No target: count only" hits are only counted.
 - The rules are in `src/games/match.js`.
 - **Not verified:** not run on the phone. Checked as simulated sessions in a desktop browser (a Bullseye match
@@ -1137,7 +1159,7 @@ src/
   games/                games: what a hit is worth under each game's rules, and the remembered choice; two players taking turns (match.js)
   targets/              targets scored by zones: their shapes, what each zone is worth, how they are drawn
   calibration/          perspective mapping, finding every printed frame in a picture and reading its corner marks, target definitions and printable sheet, which sheet is which, the part of the picture analysed, print scale, ring scoring, saved calibration
-  sessions/             session records and totals, personal bests (records.js), the session clock (pauses left out), trend numbers for History, on-device storage (IndexedDB), sample data for the empty dashboard
+  sessions/             session records and totals, personal bests (records.js), what History shows (progress.js), the session clock (pauses left out), the arithmetic of History's chart (trends.js), on-device storage (IndexedDB), sample data for the empty dashboard
   guide/                for the gift card: QR code maker, the address the code points at, the card's editable lines
   pwa/                  service worker template, the build step that fills it in, registration
   simulation/           test-pattern video source, synthetic frames for tests, illustrative exposure model
@@ -1164,9 +1186,10 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 - **Simulated**: a session run on the test pattern. It is saved and labeled as simulated wherever it appears.
 - **Length and hit times**: time spent watching. Pauses are left out of both, and the total time paused is
   saved separately.
-- **Trend charts**: one point per saved session, oldest on the left, each chart on its own scale starting at
-  zero. Simulated sessions are left out; accuracy and group size use scored sessions only, and accuracy uses
-  Bullseye sessions only; a chart needs two sessions; the latest 20 are drawn.
+- **The Progress chart**: one point per session of the chosen game on the chosen target, oldest on the left,
+  on a scale starting at zero. A session is on it only if it could have set that game's record (at least 5
+  hits, at least 5 calls hit, or a finished game); simulated sessions are left out; a chart needs two points;
+  the latest 20 are drawn.
 - A session is saved automatically when it ends with at least one hit, and can be deleted afterwards. A session
   with no hits is not saved.
 

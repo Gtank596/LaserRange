@@ -1,14 +1,26 @@
-import { playerHeadline } from '../../games/match.js';
+import { getTarget } from '../../calibration/targets.js';
+import { matchSetup } from '../../games/match.js';
 import { summarizeSession } from '../../sessions/metrics.js';
+import { allBests, buildProgress, sessionResult, sessionTitle } from '../../sessions/progress.js';
+import { describePerformance } from '../../sessions/records.js';
 import { getSessionStore } from '../../sessions/store.js';
-import { buildTrends, MIN_TREND_POINTS } from '../../sessions/trends.js';
 import { icons } from '../../ui/icons.js';
 import { attachSessionCharts } from '../../ui/sessionCharts.js';
-import { formatClock, formatWhen, sessionSummaryHtml, sessionTagsHtml } from '../../ui/sessionView.js';
-import { attachTrendCharts, trendCardHtml } from '../../ui/trendChart.js';
+import { sessionSummaryHtml } from '../../ui/sessionView.js';
+import { targetThumbSvg } from '../../ui/targetPicker.js';
+import { attachProgressChart, progressChartHtml } from '../../ui/trendChart.js';
 
 // Saved sessions: the list, and one session in full. Everything shown here is
 // read from this device's own storage.
+//
+// The list screen, top to bottom:
+// - Progress: one chart, of one game on one target, chosen from a list. It
+//   opens on the game played most recently.
+// - Bests: the record for each game that has one. Each links to its session.
+// - Sessions, by day, newest first. A row is the target's picture, what was
+//   played, and how it came out.
+// Nothing is said that the screen itself shows: no count of sessions in a
+// sentence, no notes on how a chart is worked out beyond one line under it.
 
 const storageProblemHtml = (error) => `
   <section class="card empty">
@@ -17,34 +29,99 @@ const storageProblemHtml = (error) => `
     <p>${error?.message ?? 'The browser refused access to its on-device storage.'} Private browsing can cause this.</p>
   </section>`;
 
-/** One line of plain words for a session in the list. */
-function listLine(session) {
-  const summary = summarizeSession(session);
-  const hits = `${summary.hits} hit${summary.hits === 1 ? '' : 's'}`;
-  // Two players: how each of them did, in place of one score.
-  const score = summary.players
-    ? ` · ${summary.players.map((part) => `${part.name} ${playerHeadline(part, summary.game).value}`).join(', ')}`
-    : summary.scored
-      ? ` · ${summary.score} of ${summary.maxScore} points`
-      : '';
-  return `${hits}${score} · ${formatClock(session.durationMs)}`;
+/** Bests shown before the rest are folded away, and sessions shown before the older ones are. */
+const BESTS_SHOWN = 4;
+const SESSIONS_SHOWN = 12;
+
+/** The game the Progress chart was last set to, kept while the app is open. */
+let chosenProgress = { key: null, measure: null };
+
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** "Today", "Yesterday", or the day in words. */
+function dayName(date, now = new Date()) {
+  if (sameDay(date, now)) return 'Today';
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) return 'Yesterday';
+  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 }
 
-/** The trend charts, plus a plain note about what is missing from them and why. */
-function trendsHtml(sessions, { trends, simulatedLeftOut }) {
-  const real = sessions.length - simulatedLeftOut;
-  const notes = [];
-  if (real < MIN_TREND_POINTS) {
-    notes.push(`Trend charts appear here once ${MIN_TREND_POINTS} sessions are saved${simulatedLeftOut ? ', not counting simulated ones' : ''}.`);
-  } else if (!trends.some((trend) => trend.key === 'accuracy')) {
-    notes.push('Accuracy and group size charts appear once two sessions have been run with a target calibration.');
-  }
-  if (simulatedLeftOut && trends.length) {
-    notes.push(`${simulatedLeftOut} simulated session${simulatedLeftOut === 1 ? ' is' : 's are'} left out of the charts.`);
-  }
+const timeOfDay = (date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const shortDay = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+/** One session in the list: the target's picture, what was played, when, and how it came out. */
+function sessionRowHtml(session, holdsBest) {
+  const thumb = session.scored ? targetThumbSvg(getTarget(session.targetId ?? undefined)) : icons.target;
+  const tags = [];
+  if (holdsBest) tags.push(`<span class="tag tag--best">${icons.trophy}Best</span>`);
+  if (session.scored && matchSetup(session.players)) tags.push('<span class="tag tag--plain">2 players</span>');
+  if (session.simulated) tags.push('<span class="tag">Simulated</span>');
   return `
-    ${trends.map(trendCardHtml).join('')}
-    ${notes.length ? `<p class="fine-print">${notes.join(' ')}</p>` : ''}`;
+    <li>
+      <a class="row-link session-row" href="#/history/${encodeURIComponent(session.id)}">
+        <span class="session-row__thumb">${thumb}</span>
+        <span class="row-link__text">${sessionTitle(session)}<small>${timeOfDay(new Date(session.startedAt))} · ${sessionResult(session)}</small><span class="row-link__tags">${tags.join('')}</span></span>
+        ${icons.forward}
+      </a>
+    </li>`;
+}
+
+/** Sessions under a heading for each day. `sessions` is newest first. */
+function sessionDaysHtml(sessions, bestIds) {
+  const days = [];
+  for (const session of sessions) {
+    const name = dayName(new Date(session.startedAt));
+    if (days[days.length - 1]?.name !== name) days.push({ name, rows: [] });
+    days[days.length - 1].rows.push(sessionRowHtml(session, bestIds.has(session.id)));
+  }
+  return days.map((day) => `<h3 class="day-head">${day.name}</h3><ul class="session-list">${day.rows.join('')}</ul>`).join('');
+}
+
+function bestRowHtml(best) {
+  return `
+    <li>
+      <a class="best-row" href="#/history/${encodeURIComponent(best.sessionId)}">
+        ${icons.trophy}
+        <span class="best-row__text"><strong>${best.label}</strong><small>${describePerformance(best)} · ${best.by ? `${best.by}, ` : ''}${shortDay(best.startedAt)}</small></span>
+      </a>
+    </li>`;
+}
+
+function bestsHtml(bests) {
+  if (!bests.length) return '';
+  const first = bests.slice(0, BESTS_SHOWN);
+  const rest = bests.slice(BESTS_SHOWN);
+  return `
+    <section class="card" aria-labelledby="h-bests-title">
+      <div class="card__head"><h2 class="card__title" id="h-bests-title">Bests</h2><span class="trend__count">${bests.length}</span></div>
+      <ul class="best-list">${first.map(bestRowHtml).join('')}</ul>
+      ${rest.length ? `<details class="more"><summary>${rest.length} more</summary><ul class="best-list">${rest.map(bestRowHtml).join('')}</ul></details>` : ''}
+    </section>`;
+}
+
+/** The Progress card's frame: which game, which measure, and a place for the chart. */
+function progressHtml(progress, chosen) {
+  if (!progress.series.length) return '';
+  const series = progress.series.find((item) => item.key === chosen.key) ?? progress.series[0];
+  const measure = series.measures.find((item) => item.key === chosen.measure) ?? series.measures[0];
+  const option = (value, label, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${label}</option>`;
+  return `
+    <section class="card trend" aria-labelledby="h-progress-title">
+      <div class="card__head"><h2 class="card__title" id="h-progress-title">Progress</h2></div>
+      <div class="controls${series.measures.length > 1 ? '' : ' controls--one'}">
+        <div class="field">
+          <label for="h-combo">Game</label>
+          <select id="h-combo">${progress.series.map((item) => option(item.key, item.label, item.key === series.key)).join('')}</select>
+        </div>
+        ${
+          series.measures.length > 1
+            ? `<div class="field"><label for="h-measure">Shown</label><select id="h-measure">${series.measures.map((item) => option(item.key, item.title, item.key === measure.key)).join('')}</select></div>`
+            : ''
+        }
+      </div>
+      <div id="h-chart">${progressChartHtml(measure, series.label)}</div>
+    </section>`;
 }
 
 export function historyScreen(root) {
@@ -71,25 +148,36 @@ export function historyScreen(root) {
           <a class="btn btn--primary btn--block" href="#/session">${icons.play}Start session</a>`;
         return;
       }
-      const trendData = buildTrends(sessions);
+      const progress = buildProgress(sessions);
+      const bests = allBests(sessions);
+      const bestIds = new Set(bests.map((best) => best.sessionId));
+      const recent = sessions.slice(0, SESSIONS_SHOWN);
+      const older = sessions.slice(SESSIONS_SHOWN);
       body.innerHTML = `
-        ${trendsHtml(sessions, trendData)}
-        <p class="fine-print">${sessions.length} session${sessions.length === 1 ? '' : 's'} saved on this device, newest first.</p>
-        <ul class="session-list">
-          ${sessions
-            .map(
-              (session) => `
-            <li>
-              <a class="row-link" href="#/history/${encodeURIComponent(session.id)}">
-                ${icons.target}
-                <span class="row-link__text">${formatWhen(session.startedAt)}<small>${listLine(session)}</small><span class="row-link__tags">${sessionTagsHtml(session)}</span></span>
-                ${icons.forward}
-              </a>
-            </li>`,
-            )
-            .join('')}
-        </ul>`;
-      attachTrendCharts(body, trendData.trends);
+        <div id="h-progress">${progressHtml(progress, chosenProgress)}</div>
+        ${bestsHtml(bests)}
+        <div class="list-head"><h2 class="card__title">Sessions</h2><span class="trend__count">${sessions.length}</span></div>
+        ${sessionDaysHtml(recent, bestIds)}
+        ${older.length ? `<details class="more"><summary>${older.length} older</summary>${sessionDaysHtml(older, bestIds)}</details>` : ''}`;
+
+      /** Draws the Progress card for the game and measure chosen, and makes its chart respond. */
+      const showProgress = () => {
+        const holder = body.querySelector('#h-progress');
+        holder.innerHTML = progressHtml(progress, chosenProgress);
+        const series = progress.series.find((item) => item.key === chosenProgress.key) ?? progress.series[0];
+        if (!series) return;
+        const measure = series.measures.find((item) => item.key === chosenProgress.measure) ?? series.measures[0];
+        attachProgressChart(holder.querySelector('#h-chart'), measure);
+      };
+      body.querySelector('#h-progress').addEventListener('change', (event) => {
+        const select = /** @type {HTMLSelectElement} */ (event.target);
+        if (select.id === 'h-combo') chosenProgress = { key: select.value, measure: null };
+        else if (select.id === 'h-measure') chosenProgress = { ...chosenProgress, key: body.querySelector('#h-combo').value, measure: select.value };
+        else return;
+        showProgress();
+        body.querySelector(`#${select.id}`)?.focus();
+      });
+      showProgress();
     })
     .catch((error) => {
       if (!disposed) body.innerHTML = storageProblemHtml(error);

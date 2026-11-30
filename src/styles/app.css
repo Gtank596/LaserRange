@@ -1042,13 +1042,14 @@ details.card[open] > summary {
 }
 .trend__line {
   fill: none;
-  stroke: var(--accent);
+  /* The same teal as the graphs on a session's result (see .chart). */
+  stroke: #3da888;
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .trend__dot {
-  fill: var(--accent);
+  fill: #3da888;
   /* A ring in the card's own colour keeps each dot clear of the line. */
   stroke: var(--card);
   stroke-width: 2;
@@ -2118,4 +2119,115 @@ details.card[open] > summary {
 .hit-table__refused td:first-child {
   padding-left: 8px;
   box-shadow: inset 3px 0 0 var(--hit);
+}
+
+/* --- History --- */
+
+/* A lone field in a two-column row of fields takes the whole row. */
+.controls--one {
+  grid-template-columns: 1fr;
+}
+
+.trend .controls {
+  margin-bottom: var(--space-3);
+}
+
+/* The record for each game: a row that leads to the session it was set in. */
+.best-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.best-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.best-list > li:first-child .best-row {
+  border-top: 0;
+}
+
+.best-row .icon {
+  flex: none;
+  color: var(--hit);
+}
+
+.best-row__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.best-row__text small {
+  color: var(--text-2);
+}
+
+/* "3 more", "8 older": what is folded away to keep the screen short. */
+.more > summary {
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+.list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+.day-head {
+  margin: var(--space-2) 0 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* A session in the list, led by a small picture of its target. */
+.session-row__thumb {
+  display: flex;
+  width: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.session-row__thumb svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.session-row__thumb .icon {
+  width: 24px;
+  color: var(--accent);
+}
+
+.tag--best {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-style: solid;
+  border-color: var(--hit);
+  color: var(--hit);
+}
+
+.tag--best .icon {
+  width: 12px;
+  height: 12px;
 }
