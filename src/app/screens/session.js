@@ -18,6 +18,7 @@ import { bestFor, newBests } from '../../sessions/records.js';
 import { createSkipCounter } from '../../sessions/skips.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
+import { attachSessionCharts } from '../../ui/sessionCharts.js';
 import { formatClock, sessionSummaryHtml, targetPoints } from '../../ui/sessionView.js';
 import { mountGamePicker } from '../../ui/gamePicker.js';
 import { mountTargetPicker } from '../../ui/targetPicker.js';
@@ -196,12 +197,6 @@ export function sessionScreen(root) {
 
       <div class="stack" id="s-results" hidden>
         <div class="stack" id="s-summary"></div>
-        <div class="actions">
-          <button class="btn btn--primary" id="s-again" type="button">${icons.play}New session</button>
-          <a class="btn btn--secondary" href="#/history">${icons.clock}History</a>
-        </div>
-        <button class="btn btn--secondary btn--block" id="s-retry" type="button" hidden>Try saving again</button>
-        <button class="link-button" id="s-delete" type="button" hidden>Delete this session</button>
       </div>
     </main>`;
 
@@ -223,7 +218,27 @@ export function sessionScreen(root) {
   let finishedBests = [];
   /** The sessions saved on this device, for personal bests. Read once; a session finished here is added by hand. */
   let saved = [];
-  let deleteArmed = 0;
+
+  /**
+   * The buttons on a result, which sit between the hit map and the details:
+   * New session, History, and a square one to delete the session. Deleting
+   * asks first, in a box of its own under the buttons.
+   * @param {{ saved: boolean, retry: boolean }} state saved: there is something to delete. retry: saving failed
+   */
+  const resultActionsHtml = ({ saved, retry }) => `
+    <div class="result-actions">
+      <button class="btn btn--primary" id="s-again" type="button">${icons.play}New session</button>
+      <a class="btn btn--secondary" href="#/history">${icons.clock}History</a>
+      <button class="icon-btn icon-btn--stop" id="s-delete" type="button" aria-label="Delete this session" title="Delete this session" aria-expanded="false" aria-controls="s-delete-confirm"${saved ? '' : ' hidden'}>${icons.trash}</button>
+    </div>
+    <div class="confirm" id="s-delete-confirm" role="group" aria-label="Delete this session?" hidden>
+      <p><strong>Delete this session for good?</strong> It cannot be brought back.</p>
+      <div class="actions">
+        <button class="btn btn--stop" id="s-delete-yes" type="button">${icons.trash}Delete</button>
+        <button class="btn btn--secondary" id="s-delete-no" type="button">Keep it</button>
+      </div>
+    </div>
+    ${retry ? '<button class="btn btn--secondary btn--block" id="s-retry" type="button">Try saving again</button>' : ''}`;
 
   function show(name) {
     for (const [key, element] of Object.entries(sections)) element.hidden = key !== name;
@@ -1121,34 +1136,39 @@ export function sessionScreen(root) {
   }
 
   function showResults(kind, title, detail, { saved, retry = false }) {
-    $('#s-summary').innerHTML = sessionSummaryHtml(finished, { bests: saved ? finishedBests : [] });
-    $('#s-retry').hidden = !retry;
-    const deleteBtn = $('#s-delete');
-    deleteBtn.hidden = !saved;
-    deleteBtn.textContent = 'Delete this session';
-    deleteArmed = 0;
+    $('#s-summary').innerHTML = sessionSummaryHtml(finished, { bests: saved ? finishedBests : [], actions: resultActionsHtml({ saved, retry }) });
+    attachSessionCharts($('#s-summary'));
     show('results');
     setStatus(kind, title, detail);
     window.scrollTo(0, 0);
   }
 
-  async function deleteFinished() {
-    const button = $('#s-delete');
-    // Two taps, so a slip of the thumb does not lose a session.
-    if (Date.now() - deleteArmed > 4000) {
-      deleteArmed = Date.now();
-      button.textContent = 'Tap again to delete for good';
-      return;
+  /** Shows or puts away the question that stands between the delete button and deleting. */
+  function askDelete(asking) {
+    const box = $('#s-delete-confirm');
+    if (!box) return;
+    box.hidden = !asking;
+    $('#s-delete').setAttribute('aria-expanded', String(asking));
+    if (asking) {
+      box.scrollIntoView({ block: 'nearest' });
+      // The safe answer has the focus: Enter by habit keeps the session.
+      $('#s-delete-no').focus();
     }
+  }
+
+  /** Deletes the session just finished. Only reached by answering the question. */
+  async function deleteFinished() {
+    askDelete(false);
     try {
       const store = await getSessionStore();
       await store.remove(finished.id);
       saved = saved.filter((item) => item.id !== finished.id);
-      button.hidden = true;
+      $('#s-delete').hidden = true;
       setStatus('info', 'Session deleted.', 'It is still shown below until you leave this screen.');
     } catch {
       setStatus('error', 'The session could not be deleted.', 'Try again from History.');
     }
+    window.scrollTo(0, 0);
   }
 
   const onVisibility = () => {
@@ -1166,13 +1186,21 @@ export function sessionScreen(root) {
   $('#s-view-switch').addEventListener('click', () => {
     if (live?.scored && !live.cameraStalled) setView(viewMode === 'picture' ? 'camera' : 'picture');
   });
-  $('#s-again').addEventListener('click', () => {
-    show('setup');
-    renderSetup();
-    window.scrollTo(0, 0);
+  // The result's buttons are drawn with the result, so they are listened for from outside it.
+  $('#s-results').addEventListener('click', (event) => {
+    const button = /** @type {Element} */ (event.target).closest('button');
+    if (!button) return;
+    if (button.id === 's-again') {
+      show('setup');
+      renderSetup();
+      window.scrollTo(0, 0);
+    } else if (button.id === 's-retry') save(finished);
+    else if (button.id === 's-delete') askDelete($('#s-delete-confirm').hidden);
+    else if (button.id === 's-delete-no') {
+      askDelete(false);
+      $('#s-delete').focus();
+    } else if (button.id === 's-delete-yes') deleteFinished();
   });
-  $('#s-retry').addEventListener('click', () => save(finished));
-  $('#s-delete').addEventListener('click', deleteFinished);
   $('#s-find-again').addEventListener('click', lookForTarget);
   $('#s-find-skip').addEventListener('click', () => begin(null));
   $('#s-find-saved').addEventListener('click', () => {

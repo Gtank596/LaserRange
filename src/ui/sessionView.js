@@ -3,10 +3,11 @@ import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
 import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
 import { hasEnd, matchRules, matchSetup, playerHeadline } from '../games/match.js';
-import { describeFlashLengths, flashLengths, summarizeSession } from '../sessions/metrics.js';
+import { summarizeSession } from '../sessions/metrics.js';
 import { describePerformance } from '../sessions/records.js';
-import { describeSkips } from '../sessions/skips.js';
+import { describeSkips, totalSkips } from '../sessions/skips.js';
 import { icons } from './icons.js';
+import { sessionChartsHtml } from './sessionCharts.js';
 import { targetLegend, targetOverlaySvg } from './targetOverlay.js';
 
 // Shared markup for showing a session: used by the results at the end of a
@@ -22,9 +23,6 @@ export function formatClock(ms) {
 export function formatWhen(iso) {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
-
-const SENSITIVITY_NAMES = { 60: 'Normal', 35: 'High', 90: 'Low' };
-const DOT_NAMES = { normal: 'Normal', large: 'Large' };
 
 /** The game a scored session played (Bullseye when it was saved before games existed); null when not scored. */
 function sessionGame(session) {
@@ -140,13 +138,6 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
     </section>`;
 }
 
-/** "Heart 2 · Lungs 1 · Missed 1": hits by zone, in the target's own order, leaving out zones with none. */
-function zoneCountsText(summary, target) {
-  const parts = target.zones.filter((zone) => summary.zoneCounts[zone.id]).map((zone) => `${zone.name} ${summary.zoneCounts[zone.id]}`);
-  if (summary.zoneCounts.off) parts.push(`Missed ${summary.zoneCounts.off}`);
-  return parts.join(' · ') || 'no hits';
-}
-
 /** Called shot: the hits that were not on the call. "2 on the target but not the one called · 1 missed". */
 function callMissesText(summary, target) {
   const counts = summary.zoneCounts;
@@ -217,22 +208,27 @@ function hitRowsHtml(session) {
 }
 
 /**
- * Everything about one finished session: tiles, hit map, details, hit list.
+ * Everything about one finished session: tiles, hit map, and the details with their graphs. The list of
+ * hits is tucked under what the app saw and did not count, and is only there when there was something.
  * @param {import('../sessions/metrics.js').SessionRecord} session
- * @param {{ bests?: object[] }} [options] bests: the records this session set, when it has just finished
+ * @param {{ bests?: object[], actions?: string }} [options] bests: the records this session set, when it has just
+ *   finished. actions: markup for the screen's own buttons, placed between the hit map and the details
  */
-export function sessionSummaryHtml(session, { bests = [] } = {}) {
+export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
   const summary = summarizeSession(session);
   // The game, for the lines that only make sense for one player's hits.
   const solo = summary.players ? null : summary.game?.id;
   const target = getTarget(session.targetId ?? undefined);
-  const lengths = flashLengths(session.hits);
   const group =
     summary.scored && summary.groupMm !== null
       ? `${summary.groupMm.toFixed(0)} mm <small>widest distance between two hits, ${groupBasis(session)}</small>`
       : summary.scored
         ? 'needs two hits'
         : 'needs a calibration';
+  // What the app saw and would not count: refused outright, or too faint. Only then is the list of hits offered.
+  const refused = totalSkips(session.notCounted);
+  const faint = session.faint?.count ?? 0;
+  const denied = [refused ? describeSkips(session.notCounted) : '', faint ? `${faint} too faint to count` : ''].filter(Boolean).join(' · ');
   return `
     ${
       session.simulated
@@ -243,8 +239,10 @@ export function sessionSummaryHtml(session, { bests = [] } = {}) {
     ${sessionStatsHtml(summary)}
     ${summary.players ? matchHtml(summary) : ''}
     ${sessionMapHtml(session)}
+    ${actions}
     <section class="card">
       <div class="card__head"><h2 class="card__title">Details</h2></div>
+      ${sessionChartsHtml(session)}
       <dl class="metrics">
         <div class="metric metric--wide"><dt>Started</dt><dd>${formatWhen(session.startedAt)}</dd></div>
         <div class="metric"><dt>Length</dt><dd>${formatClock(session.durationMs)}${session.pausedMs >= 1000 ? ` <small>plus ${formatClock(session.pausedMs)} paused</small>` : ''}</dd></div>
@@ -254,12 +252,7 @@ export function sessionSummaryHtml(session, { bests = [] } = {}) {
             ? `<div class="metric metric--wide"><dt>${summary.game.id === 'zones' ? 'Target' : 'Game'}</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
             : ''
         }
-        ${
-          solo === 'zones'
-            ? `<div class="metric metric--wide"><dt>Where the hits landed</dt><dd>${zoneCountsText(summary, target)}</dd></div>
-               <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
-            : ''
-        }
+        ${solo === 'zones' ? `<div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>` : ''}
         ${
           solo === 'call'
             ? `<div class="metric"><dt>Calls hit</dt><dd>${summary.onGoal} <small>in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}</small></dd></div>
@@ -290,37 +283,18 @@ export function sessionSummaryHtml(session, { bests = [] } = {}) {
             : ''
         }
         <div class="metric metric--wide"><dt>Group size</dt><dd>${group}</dd></div>
-        ${
-          session.notCounted
-            ? `<div class="metric metric--wide"><dt>Seen but not counted</dt><dd>${describeSkips(session.notCounted)} <small>(times the app saw something and chose not to count it; a flash the camera never caught is not here)</small></dd></div>`
-            : ''
-        }
-        ${
-          session.faint?.count
-            ? `<div class="metric metric--wide"><dt>Too faint to count</dt><dd>${session.faint.count} flash${session.faint.count === 1 ? '' : 'es'} <small>(seen, but short of what the app needs to call it a hit${
-                session.light?.luma90 >= 200 ? '. The sheet was very bright in the camera, which leaves a dot on white paper little room to show: less light on the sheet may help' : ''
-              })</small></dd></div>`
-            : ''
-        }
-        ${
-          lengths
-            ? `<div class="metric metric--wide"><dt>Each flash stayed lit</dt><dd>${describeFlashLengths(lengths)} <small>(as the camera saw it, to the nearest video frame)</small></dd></div>`
-            : ''
-        }
-        <div class="metric"><dt>Source</dt><dd>${session.simulated ? 'Test pattern' : 'Rear camera'}</dd></div>
-        <div class="metric"><dt>Detection</dt><dd>${SENSITIVITY_NAMES[session.settings?.redDelta] ?? session.settings?.redDelta} · dot ${DOT_NAMES[session.settings?.dotLimit] ?? session.settings?.dotLimit}</dd></div>
       </dl>
-    </section>
-    ${
-      session.hits.length
-        ? `<section class="card">
-            <div class="card__head"><h2 class="card__title">Hits</h2></div>
-            <table class="hit-table">
-              <thead><tr><th scope="col">#</th><th scope="col">Time</th>${summary.players ? '<th scope="col">Who</th>' : ''}<th scope="col">${session.scored ? 'Score' : 'Place in the picture'}</th><th scope="col">Signal</th></tr></thead>
-              <tbody>${hitRowsHtml(session)}</tbody>
-            </table>
-          </section>`
-        : ''
-    }
-    <p class="fine-print">A session records what the camera detected. A flash it did not see cannot be counted and is not shown as a miss. Detection has been measured with an LED test light and tried with a laser cartridge; how many cartridge flashes it misses has not been measured.</p>`;
+      ${
+        denied
+          ? `<details class="denied">
+              <summary><span class="denied__label">Seen but not counted</span><span class="denied__what">${denied}</span></summary>
+              <p class="fine-print">Times the app saw something and did not count it. A flash the camera never caught is not here. These are the hits it did count:</p>
+              <table class="hit-table">
+                <thead><tr><th scope="col">#</th><th scope="col">Time</th>${summary.players ? '<th scope="col">Who</th>' : ''}<th scope="col">${session.scored ? 'Score' : 'Place in the picture'}</th><th scope="col">Signal</th></tr></thead>
+                <tbody>${hitRowsHtml(session)}</tbody>
+              </table>
+            </details>`
+          : ''
+      }
+    </section>`;
 }

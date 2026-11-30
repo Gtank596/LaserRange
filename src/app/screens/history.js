@@ -3,6 +3,7 @@ import { summarizeSession } from '../../sessions/metrics.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { buildTrends, MIN_TREND_POINTS } from '../../sessions/trends.js';
 import { icons } from '../../ui/icons.js';
+import { attachSessionCharts } from '../../ui/sessionCharts.js';
 import { formatClock, formatWhen, sessionSummaryHtml, sessionTagsHtml } from '../../ui/sessionView.js';
 import { attachTrendCharts, trendCardHtml } from '../../ui/trendChart.js';
 
@@ -136,6 +137,7 @@ export function sessionDetailScreen(root, id) {
         ${sessionSummaryHtml(session)}
         <button class="btn btn--secondary btn--block" id="d-copy" type="button">${icons.copy}<span>Copy as text (JSON)</span></button>
         <button class="link-button" id="d-delete" type="button">Delete this session</button>`;
+      attachSessionCharts(body);
 
       const copyBtn = body.querySelector('#d-copy');
       copyBtn.addEventListener('click', async () => {

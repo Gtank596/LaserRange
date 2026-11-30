@@ -651,6 +651,38 @@ settings), or a session could not start or was stopped.
   a safeguard, if no frame arrives for 2 seconds while the picture is showing, the session puts the camera
   view back by itself, leaves it there, says why, and saves that it happened (`cameraStalled`).
 
+**The result of a session** (Nov 30) was cut down and given graphs:
+
+- **Order:** the headline tiles, the match (with two players), the hit map, then the buttons, then Details.
+- **The buttons sit between the hit map and Details:** New session, History, and a square delete button at
+  the end of the row. Delete asks first, in a box under the buttons ("Delete this session for good? It cannot
+  be brought back."), with Delete and Keep it; Keep it has the focus. Before, delete was a link at the bottom
+  that needed two taps.
+- **Details opens with two graphs of the game just played** (`src/sessions/breakdown.js` for the numbers,
+  `src/ui/sessionCharts.js` for the drawing):
+  - *How it went, hit by hit.* 301: the points left after each hit, a line stepping down from 301. Clear the
+    stall: the things still standing. Called shot with one player: the seconds each call took. Every other
+    game: the points each hit scored, as columns, going below the line for a hit that cost points. With two
+    players, a line each (the second dashed) or columns marked by player (the second hatched), with a key.
+    Touching or pointing at the plot names the hit under it.
+  - *Where the hits landed.* A bar for each ring or zone that was hit, with its count, whatever the game made
+    of the hit. The dartboard's pieces are counted by kind (trebles, doubles, singles, bull).
+- **Taken out of Details:** how long each flash stayed lit, the source, and the detection settings. They are
+  still in the session's export (History, Copy as text), which is what a test is read from.
+- **The list of hits is folded away** under "Seen but not counted", and that line is only there when the app
+  did refuse something (too big, movement, too soon after a hit, stayed lit, or too faint). A session in
+  which nothing was refused shows no list of hits; the export still has every hit.
+- **The closing note is gone** ("A session records what the camera detected..."). Gabriel will say it in
+  person when he hands the gift over. It is still true: a flash the camera did not see is not counted and is
+  not shown as a miss, and how many cartridge flashes are missed has not been measured.
+- The same result is shown for a saved session in History, where Copy as text and Delete are as they were.
+- **The two graph colours** are steps of the app's teal and amber, #3DA888 and #C7803E, checked for the dark
+  card with a palette validator: lightness, separation for the common kinds of colour blindness, and
+  contrast all pass. The app's own teal and amber are brighter than that check's band for dark backgrounds.
+- **Not verified:** on the phone. Checked in a desktop browser: a Bullseye session run and ended, the delete
+  question answered both ways, and saved sessions made up for the purpose to see the other graphs (a 301
+  match, a Clear the stall with refused flashes, a Rescue run with a hit that cost points).
+
 **Quick start.** The Game card has a round play button in its top right corner, in line with its heading. It
 does what Start session at the bottom of the screen does, for someone who has the target and game set already
 and does not want to scroll.

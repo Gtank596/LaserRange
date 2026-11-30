@@ -139,35 +139,6 @@ export function summarizeSession({ hits, scored, targetId, printScale, game, pla
   };
 }
 
-/**
- * How long the flashes of a session stayed lit, from the hits that recorded
- * it: shortest, middle and longest, in ms. Null when no hit recorded a length
- * (sessions saved before lengths were kept).
- * A length runs from the first video frame a flash was seen in to the last, so
- * the light was on for about one frame longer; a flash seen in one frame is 0.
- * @param {{ durationMs?: number }[]} hits
- */
-export function flashLengths(hits) {
-  const lengths = hits
-    .map((hit) => hit.durationMs)
-    .filter((ms) => Number.isFinite(ms) && ms >= 0)
-    .sort((a, b) => a - b);
-  if (!lengths.length) return null;
-  const mid = lengths.length >> 1;
-  const medianMs = lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
-  return { count: lengths.length, minMs: lengths[0], medianMs, maxMs: lengths[lengths.length - 1] };
-}
-
-/** "50 to 385 ms, typically 185 ms"; "about 20 ms" when they are all alike. */
-export function describeFlashLengths(lengths) {
-  if (!lengths) return '';
-  const ms = (value) => Math.round(value / 5) * 5;
-  const [low, mid, high] = [ms(lengths.minMs), ms(lengths.medianMs), ms(lengths.maxMs)];
-  if (high === 0) return 'one video frame each';
-  if (low === high) return `about ${high} ms`;
-  return `${low === 0 ? 'one frame' : low} to ${high} ms, typically ${mid} ms`;
-}
-
 /** A new id for a session: unique on this device, and sorts roughly by time. */
 export function newSessionId(now = Date.now(), random = Math.random) {
   return `${now.toString(36)}-${Math.floor(random() * 0xffffff).toString(36).padStart(4, '0')}`;

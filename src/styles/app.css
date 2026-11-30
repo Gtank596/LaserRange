@@ -1917,3 +1917,191 @@ details.card[open] > summary {
   position: relative;
   background: var(--card);
 }
+
+/* --- a session's result --- */
+
+/* New session and History, with the square delete button at the end of the row. */
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.result-actions .icon-btn {
+  height: auto;
+  min-height: 52px;
+  width: 52px;
+}
+
+.result-actions .icon-btn .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* The question asked before a session is deleted. */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hit);
+  border-radius: var(--radius-m);
+  background: var(--card);
+}
+
+/* The graphs in a result's details. One player is the first colour; a second player is the other, and hatched or dashed. */
+.chart {
+  --series-1: #3da888;
+  --series-2: #c7803e;
+  margin: 0 0 var(--space-4);
+}
+
+.chart__title {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+
+.chart__key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart__key svg {
+  width: 22px;
+  height: 10px;
+}
+
+.chart__line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart__line--2 {
+  stroke: var(--series-2);
+  stroke-dasharray: 5 3;
+}
+
+.chart__end {
+  fill: var(--series-1);
+  /* A ring in the card's own colour keeps the marker clear of the line. */
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.chart__end--2 {
+  fill: var(--series-2);
+}
+
+.chart__bar {
+  fill: var(--series-1);
+}
+
+.chart__bar--2 {
+  fill: var(--series-2);
+}
+
+.chart__hatch {
+  stroke: var(--card);
+  stroke-width: 1.4;
+}
+
+.chart__nil {
+  fill: var(--text-2);
+}
+
+.chart__zero {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Where the hits landed: a row for each part of the target that was hit, its count at the end. */
+.bars {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  gap: 6px var(--space-3);
+  align-items: center;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bars__row {
+  display: contents;
+}
+
+.bars__label {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.bars__track {
+  display: block;
+  height: 10px;
+}
+
+.bars__bar {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-1);
+}
+
+.bars__count {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* What the app saw and did not count, with the list of hits folded away under it. */
+.denied {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.denied > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.denied__label {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.denied__label::after {
+  content: " · show the hits";
+  color: var(--accent);
+}
+
+.denied[open] .denied__label::after {
+  content: " · hide the hits";
+}
+
+.denied .fine-print {
+  margin: var(--space-3) 0 var(--space-2);
+}
