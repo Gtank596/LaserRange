@@ -94,6 +94,9 @@ const SCENE = {
   faint: { ok: false, text: 'Saw a flash too faint to count' },
 };
 
+/** With the picture of the target shown, no frame from the camera for this long means the camera has stopped. */
+const CAMERA_STALL_MS = 2000;
+
 /** How many flashes too faint to count are saved with a session in full. All of them are counted. */
 const FAINT_KEPT = 60;
 
@@ -106,7 +109,13 @@ export function sessionScreen(root) {
   root.innerHTML = `
     <main class="screen">
       <header class="app-bar"><a class="back-link" href="#/">${icons.back}Home</a></header>
-      <h1 class="screen-title">Session</h1>
+      <div class="title-row">
+        <h1 class="screen-title">Session</h1>
+        <div class="title-row__actions" id="s-running" hidden>
+          <button class="icon-btn" id="s-pause" type="button"></button>
+          <button class="icon-btn icon-btn--stop" id="s-stop" type="button" aria-label="End session" title="End session">${icons.stop}</button>
+        </div>
+      </div>
       <p class="banner" id="s-status" role="status" aria-live="polite"></p>
 
       <div class="stack" id="s-setup">
@@ -156,16 +165,24 @@ export function sessionScreen(root) {
         <p class="goal-line" id="s-goal" hidden></p>
         <p class="scene" id="s-scene"></p>
         <p class="last-hit" id="s-last" aria-live="polite">No hits yet.</p>
-        <section class="card" id="s-target-card" hidden>
-          <div class="card__head"><h2 class="card__title">Target</h2><span class="tag" id="s-target-tag" hidden>Simulated</span><span class="tag tag--game" id="s-game-tag" hidden></span></div>
-          <div id="s-target"></div>
-          <div id="s-legend"></div>
+        </div>
+        <section class="card" aria-labelledby="s-view-title">
+          <div class="card__head">
+            <span class="card__lead"><h2 class="card__title" id="s-view-title">Camera</h2><button class="icon-btn icon-btn--small" id="s-view-switch" type="button" hidden></button></span>
+            <span class="tag" id="s-target-tag" hidden>Simulated</span><span class="tag tag--game" id="s-game-tag" hidden></span>
+          </div>
+          <div class="view view--camera" id="s-view">
+            <div class="preview preview--fit" id="s-preview">
+              <video id="s-video" playsinline muted autoplay aria-label="Camera view"></video>
+              <canvas class="preview__overlay" id="s-overlay" aria-hidden="true"></canvas>
+            </div>
+            <div class="view__picture" id="s-picture" hidden>
+              <div id="s-target"></div>
+              <div id="s-legend"></div>
+            </div>
+          </div>
         </section>
-        </div>
-        <div class="preview preview--fit" id="s-preview">
-          <video id="s-video" playsinline muted autoplay aria-label="Camera view"></video>
-          <canvas class="preview__overlay" id="s-overlay" aria-hidden="true"></canvas>
-        </div>
+        <p class="fine-print" id="s-awake" hidden></p>
         <div class="stack" id="s-find-failed" hidden>
           <div class="actions">
             <button class="btn btn--primary" id="s-find-again" type="button">${icons.target}Try again</button>
@@ -175,13 +192,6 @@ export function sessionScreen(root) {
           <p class="fine-print">“Count only” counts every hit but cannot say which ring it landed on. If the app keeps missing the target, you can <a href="#/calibrate">place its corners by hand</a>.</p>
         </div>
         <button class="btn btn--secondary btn--block" id="s-find-cancel" type="button" hidden>Cancel</button>
-        <div class="stack" id="s-running">
-          <p class="fine-print" id="s-awake"></p>
-          <div class="actions">
-            <button class="btn btn--secondary" id="s-pause" type="button"></button>
-            <button class="btn btn--stop" id="s-stop" type="button">${icons.stop}End session</button>
-          </div>
-        </div>
       </div>
 
       <div class="stack" id="s-results" hidden>
@@ -217,6 +227,40 @@ export function sessionScreen(root) {
 
   function show(name) {
     for (const [key, element] of Object.entries(sections)) element.hidden = key !== name;
+    // Pause and End sit beside the title: they are only there while a session is counting.
+    if (name !== 'live') $('#s-running').hidden = true;
+  }
+
+  // --- the picture of the target, or the camera ----------------------------
+  //
+  // While a session counts, one card shows either a picture of the target with
+  // the hits on it (the usual view) or what the camera sees. A button beside
+  // the card's heading switches between them.
+  //
+  // In the picture view the camera's video is still on the page, the same size,
+  // underneath the picture. It is not taken off the page or made invisible:
+  // frames are taken from that video as the browser presents them
+  // (camera/frameLoop.js), and a browser may stop presenting a video it is not
+  // drawing.
+  // UNVERIFIED on the iPhone: that a video covered like this keeps giving
+  // frames. If it does not, the session notices (see renderLive) and goes back
+  // to the camera view by itself.
+
+  /** @type {'picture' | 'camera'} */
+  let viewMode = 'camera';
+
+  function setView(mode) {
+    viewMode = mode;
+    const picture = mode === 'picture';
+    $('#s-view').className = `view view--${mode}`;
+    $('#s-picture').hidden = !picture;
+    $('#s-view-title').textContent = picture ? 'Target' : 'Camera';
+    const button = $('#s-view-switch');
+    const label = picture ? 'Show the camera' : 'Show the target';
+    button.innerHTML = picture ? icons.camera : icons.target;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    if (live) drawOverlay();
   }
 
   function setStatus(kind, title, detail = '') {
@@ -499,9 +543,13 @@ export function sessionScreen(root) {
       return;
     }
 
-    const preview = $('#s-preview');
-    preview.style.setProperty('--ar', String(video.videoWidth / video.videoHeight || 4 / 3));
-    preview.classList.remove('preview--compact');
+    $('#s-preview').style.setProperty('--ar', String(video.videoWidth / video.videoHeight || 4 / 3));
+    // While the target is being looked for, the card shows the camera and nothing else.
+    $('#s-view-switch').hidden = true;
+    $('#s-target-tag').hidden = true;
+    $('#s-game-tag').hidden = true;
+    $('#s-awake').hidden = true;
+    setView('camera');
 
     finding = {
       source,
@@ -552,14 +600,12 @@ export function sessionScreen(root) {
     const match = players ? newMatch(mapper.target, game) : null;
     $('#s-match').hidden = !match;
     $('#s-score-label').textContent = match ? 'Left this turn' : 'Score';
-    $('#s-target-card').hidden = !scored;
     $('#s-target-tag').hidden = source !== 'synthetic';
     $('#s-game-tag').hidden = !game || game.id === 'bullseye';
     $('#s-game-tag').textContent = game ? gameLabel(game, mapper.target) : '';
     $('#s-legend').innerHTML = targetLegend({ goalLabel: game ? goalMarkLabel(game, mapper.target) : null });
     $('#s-goal').hidden = !(game && !match && ['ring', 'call', 'clear'].includes(game.id));
     $('#s-call').hidden = !tracking;
-    $('#s-preview').classList.toggle('preview--compact', scored);
     $('#s-hits').textContent = '0';
     $('#s-last').textContent = 'No hits yet.';
 
@@ -623,7 +669,10 @@ export function sessionScreen(root) {
       resetDetector: () => {
         pipeline = null;
       },
+      // When the last frame came from the camera, to notice if they stop (see renderLive).
+      lastFrameAt: performance.now(),
       stopLoop: startFrameLoop(video, (frame) => {
+        live.lastFrameAt = performance.now();
         if (live.paused) return;
         const image = grabber.grab(video, closeUp ? view : null);
         if (!image) return;
@@ -645,17 +694,21 @@ export function sessionScreen(root) {
       timer: window.setInterval(renderLive, UI_REFRESH_MS),
     };
     if (tracking || match) advance(null);
+    // With a target, the picture of it is the usual view, and the camera is one tap away. Without one there is only the camera.
+    $('#s-view-switch').hidden = !scored;
+    setView(scored ? 'picture' : 'camera');
     showRunning();
     renderPauseButton();
-    $('#s-awake').textContent = '';
     renderLive();
 
     const session = live;
     keepAwake().then((wake) => {
       if (live !== session) return wake.release();
       session.wake = wake;
+      // Said only when it did not work.
+      $('#s-awake').hidden = wake.active;
       $('#s-awake').textContent = wake.active
-        ? 'The screen is being kept awake for this session.'
+        ? ''
         : 'This browser would not keep the screen awake. If the phone locks, the session ends: touch the screen now and then, or lengthen Auto-Lock in the phone’s settings.';
     });
   }
@@ -735,26 +788,30 @@ export function sessionScreen(root) {
     renderLive();
   }
 
+  /**
+   * The line at the top while a session counts. A session that found its
+   * target and is running as usual says nothing: the picture of the target
+   * with the hits on it says it. Only what is not usual is said.
+   */
   function showRunning() {
-    const base = !live.scored
-      ? 'No target in use: hits are counted, not scored.'
-      : live.calibratedBy === 'saved'
-        ? 'Using the corners placed by hand: hits are placed on the target and scored.'
-        : live.sheetsInView > 1
-          ? `Target found among ${live.sheetsInView} sheets: hits on it are placed and scored, and the other sheets are ignored.`
-          : 'Target found: hits are placed on it and scored.';
-    const how =
-      live.game && live.game.id !== 'bullseye'
-        ? `${base} ${live.game.id === 'zones' ? 'Target' : 'Game'}: ${gameLabel(live.game, live.mapper.target)}.`
-        : base;
-    setStatus('ok', live.source === 'synthetic' ? 'Simulated session running.' : 'Session running.', how);
+    const notes = [];
+    if (live.source === 'synthetic') notes.push('Simulated session: the hits are drawn by the test pattern.');
+    if (!live.scored) notes.push('No target in use: hits are counted, not scored.');
+    else if (live.calibratedBy === 'saved') notes.push('Using the corners placed by hand.');
+    if (live.cameraStalled) notes.push('The picture of the target is off: on this phone the camera only keeps going while it is shown.');
+    if (notes.length) setStatus('info', notes[0], notes.slice(1).join(' '));
+    else statusEl.hidden = true;
   }
 
   function renderPauseButton() {
     const button = $('#s-pause');
     const paused = Boolean(live?.paused);
-    button.className = `btn ${paused ? 'btn--primary' : 'btn--secondary'}`;
-    button.innerHTML = paused ? `${icons.play}Resume` : `${icons.pause}Pause`;
+    const label = paused ? 'Resume' : 'Pause';
+    // Paused, the button is filled and shows a play mark: the state is carried by shape as well as colour.
+    button.className = `icon-btn${paused ? ' icon-btn--on' : ''}`;
+    button.innerHTML = paused ? icons.play : icons.pause;
+    button.setAttribute('aria-label', label);
+    button.title = label;
   }
 
   /** Pausing stops the counting and the clock; the camera stays open so resuming is instant. */
@@ -868,6 +925,13 @@ export function sessionScreen(root) {
 
   function renderLive() {
     if (!live) return;
+    // The camera has stopped giving frames while its picture was covered: show it again, and leave it shown.
+    if (viewMode === 'picture' && !live.cameraStalled && performance.now() - live.lastFrameAt > CAMERA_STALL_MS) {
+      live.cameraStalled = true;
+      $('#s-view-switch').hidden = true;
+      setView('camera');
+      if (!live.paused) showRunning();
+    }
     const summary = summarizeSession(draftRecord());
     $('#s-hits').textContent = String(summary.hits);
     if (live.match) {
@@ -1017,6 +1081,8 @@ export function sessionScreen(root) {
       // Flashes seen but too faint to count, and how bright the sheet was to the camera (0-255; luma90 is about the white paper).
       ...(session.faint.count ? { faint: session.faint } : {}),
       ...(light ? { light } : {}),
+      // The camera stopped giving frames while the picture of the target covered it, and the camera view was put back.
+      ...(session.cameraStalled ? { cameraStalled: true } : {}),
       build: BUILD_ID,
       hits: session.hits,
     };
@@ -1097,6 +1163,9 @@ export function sessionScreen(root) {
   $('#s-stop').addEventListener('click', () => finish('user'));
   $('#s-pause').addEventListener('click', () => setPaused(!live?.paused));
   $('#s-pass').addEventListener('click', pass);
+  $('#s-view-switch').addEventListener('click', () => {
+    if (live?.scored && !live.cameraStalled) setView(viewMode === 'picture' ? 'camera' : 'picture');
+  });
   $('#s-again').addEventListener('click', () => {
     show('setup');
     renderSetup();

@@ -630,6 +630,27 @@ target, then start." Now the line at the top is only there when something is not
 settings have been changed (it lists what, says so if the session will be simulated, and links to Dev
 settings), or a session could not start or was stopped.
 
+**The screen while a session counts** (Nov 30) was cut down the same way:
+
+- **No "Session running" line.** A session that found its target and is running as usual says nothing at the
+  top. The line is there only for what is not usual: a simulated session, no target in use, corners placed by
+  hand, or a pause. The note that the screen is being kept awake is gone too; it is only said when the phone
+  would not do it.
+- **One view, with a switch.** The picture of the target with the hits on it, and what the camera sees, used
+  to be one above the other. Now they share one card. The picture of the target is the usual view; a button
+  beside the card's heading switches to the camera and back. The heading says which is showing ("Target" or
+  "Camera"). While the app is looking for the target, and in a session without one, the card shows the camera
+  and there is no switch.
+- **Pause and End are icon buttons beside the title "Session".** Paused, the first is filled and shows a play
+  mark. End session is the square. They are only there while a session is counting.
+- **How the camera keeps going under the picture, and what is not known.** The app takes its frames from the
+  video on the page, as the browser presents them. In the picture view the video is still on the page, the
+  same size, underneath the picture: it is not removed or made invisible, because a browser may stop
+  presenting a video it is not drawing. **Whether the iPhone keeps giving frames from a video covered like
+  this has not been tried.** In a desktop browser it does: 15 hits were counted with the picture showing. As
+  a safeguard, if no frame arrives for 2 seconds while the picture is showing, the session puts the camera
+  view back by itself, leaves it there, says why, and saves that it happened (`cameraStalled`).
+
 **Quick start.** The Game card has a round play button in its top right corner, in line with its heading. It
 does what Start session at the bottom of the screen does, for someone who has the target and game set already
 and does not want to scroll.

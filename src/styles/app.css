@@ -933,10 +933,6 @@ details.card[open] > summary {
     box-shadow: 0 0 0 0 rgba(243, 166, 94, 0);
   }
 }
-/* A smaller camera view, for when the target drawing shares the screen. */
-.preview--compact {
-  width: min(100%, calc(34dvh * var(--ar, 1.3333)));
-}
 .hit-table {
   width: 100%;
   border-collapse: collapse;
@@ -1838,4 +1834,86 @@ details.card[open] > summary {
 .quick-start .icon {
   width: 20px;
   height: 20px;
+}
+
+/* The screen's title with its controls beside it: Pause and End while a session counts. */
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title-row__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* A square button that is only an icon. Every one carries a spoken label. */
+.icon-btn {
+  display: inline-flex;
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.icon-btn:active {
+  background: var(--card);
+}
+
+.icon-btn--on {
+  border-color: rgba(99, 212, 175, 0.45);
+  background: var(--action);
+}
+
+.icon-btn--stop {
+  border-color: var(--hit);
+}
+
+/* Beside a card's heading, which is a small line of text: smaller, and it must not push the card's content down. */
+.icon-btn--small {
+  width: 40px;
+  height: 40px;
+  margin: -10px 0;
+}
+
+.icon-btn--small .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.card__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The picture of the target, or the camera. In the picture view the camera's video stays where it is, underneath. */
+.view {
+  position: relative;
+}
+
+.view--picture .preview {
+  position: absolute;
+  /* A little smaller than the picture over it, so no edge of it shows. */
+  inset: 2px;
+  width: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+
+.view__picture {
+  position: relative;
+  background: var(--card);
 }
