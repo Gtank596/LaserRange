@@ -2105,3 +2105,17 @@ details.card[open] > summary {
 .denied .fine-print {
   margin: var(--space-3) 0 var(--space-2);
 }
+
+.result-actions--two {
+  grid-template-columns: 1fr auto;
+}
+
+/* In the list of hits: something the app saw and did not count. Tinted, with a bar at its edge, and it says so in words. */
+.hit-table__refused td {
+  background: rgba(243, 166, 94, 0.14);
+}
+
+.hit-table__refused td:first-child {
+  padding-left: 8px;
+  box-shadow: inset 3px 0 0 var(--hit);
+}

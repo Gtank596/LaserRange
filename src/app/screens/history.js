@@ -111,7 +111,6 @@ export function sessionDetailScreen(root, id) {
   const body = root.querySelector('#d-body');
   const statusEl = root.querySelector('#d-status');
   let disposed = false;
-  let deleteArmed = 0;
   let copyTimer = 0;
 
   const say = (text) => {
@@ -133,10 +132,20 @@ export function sessionDetailScreen(root, id) {
           </section>`;
         return;
       }
-      body.innerHTML = `
-        ${sessionSummaryHtml(session)}
-        <button class="btn btn--secondary btn--block" id="d-copy" type="button">${icons.copy}<span>Copy as text (JSON)</span></button>
-        <button class="link-button" id="d-delete" type="button">Delete this session</button>`;
+      // The buttons sit between the hit map and the details, as on the result of a session just played.
+      const actions = `
+        <div class="result-actions result-actions--two">
+          <button class="btn btn--secondary" id="d-copy" type="button">${icons.copy}<span>Copy as text (JSON)</span></button>
+          <button class="icon-btn icon-btn--stop" id="d-delete" type="button" aria-label="Delete this session" title="Delete this session" aria-expanded="false" aria-controls="d-delete-confirm">${icons.trash}</button>
+        </div>
+        <div class="confirm" id="d-delete-confirm" role="group" aria-label="Delete this session?" hidden>
+          <p><strong>Delete this session for good?</strong> It cannot be brought back.</p>
+          <div class="actions">
+            <button class="btn btn--stop" id="d-delete-yes" type="button">${icons.trash}Delete</button>
+            <button class="btn btn--secondary" id="d-delete-no" type="button">Keep it</button>
+          </div>
+        </div>`;
+      body.innerHTML = sessionSummaryHtml(session, { actions });
       attachSessionCharts(body);
 
       const copyBtn = body.querySelector('#d-copy');
@@ -152,19 +161,31 @@ export function sessionDetailScreen(root, id) {
         copyTimer = window.setTimeout(() => (copyBtn.querySelector('span').textContent = 'Copy as text (JSON)'), 2500);
       });
 
+      // Delete asks first: the square button only opens the question.
       const deleteBtn = body.querySelector('#d-delete');
-      deleteBtn.addEventListener('click', async () => {
-        // Two taps, so a slip of the thumb does not lose a session.
-        if (Date.now() - deleteArmed > 4000) {
-          deleteArmed = Date.now();
-          deleteBtn.textContent = 'Tap again to delete for good';
-          return;
+      const question = body.querySelector('#d-delete-confirm');
+      const ask = (asking) => {
+        question.hidden = !asking;
+        deleteBtn.setAttribute('aria-expanded', String(asking));
+        if (asking) {
+          question.scrollIntoView({ block: 'nearest' });
+          // The safe answer has the focus.
+          body.querySelector('#d-delete-no').focus();
         }
+      };
+      deleteBtn.addEventListener('click', () => ask(question.hidden));
+      body.querySelector('#d-delete-no').addEventListener('click', () => {
+        ask(false);
+        deleteBtn.focus();
+      });
+      body.querySelector('#d-delete-yes').addEventListener('click', async () => {
         try {
           await store.remove(session.id);
           location.hash = '#/history';
         } catch {
+          ask(false);
           say('The session could not be deleted.');
+          window.scrollTo(0, 0);
         }
       });
     })

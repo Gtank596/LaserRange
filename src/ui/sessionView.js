@@ -1,11 +1,13 @@
 import { CHECK_BAR_MM, inchFraction, safePrintScale } from '../calibration/printScale.js';
+import { scoreHit } from '../calibration/scoring.js';
 import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
 import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
 import { hasEnd, matchRules, matchSetup, playerHeadline } from '../games/match.js';
 import { summarizeSession } from '../sessions/metrics.js';
 import { describePerformance } from '../sessions/records.js';
-import { describeSkips, totalSkips } from '../sessions/skips.js';
+import { describeSkips, skipWords, totalSkips } from '../sessions/skips.js';
+import { zoneAt } from '../targets/zones.js';
 import { icons } from './icons.js';
 import { sessionChartsHtml } from './sessionCharts.js';
 import { targetLegend, targetOverlaySvg } from './targetOverlay.js';
@@ -191,19 +193,46 @@ function bestsHtml(bests) {
     .join('');
 }
 
+/** Where something not counted was, in the target's own words, or nothing when the app does not know. */
+function refusedPlace(target, entry, scored) {
+  if (!scored || !Number.isFinite(entry.targetX) || !Number.isFinite(entry.targetY)) return '';
+  if (target.kind === 'zones') return zoneAt(target, entry.targetX * target.unitMm, entry.targetY * target.unitMm)?.name ?? 'Off the target';
+  const ring = scoreHit({ x: entry.targetX, y: entry.targetY }, target);
+  return ring > 0 ? `Ring ${ring}` : 'Outside the rings';
+}
+
+/**
+ * The rows of the list of hits: every hit that was counted, numbered, and among
+ * them, in the order they happened, each thing the app saw and did not count.
+ * Those rows are marked, and say "Not counted" in words.
+ */
 function hitRowsHtml(session) {
   const target = getTarget(session.targetId ?? undefined);
   const game = sessionGame(session);
   const names = session.scored ? matchSetup(session.players)?.names : null;
   const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-  return session.hits
-    .map((hit, i) => {
-      const where = session.scored
-        ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call), game, target))
-        : `${Math.round(hit.x * 100)}% across, ${Math.round(hit.y * 100)}% down`;
-      const who = names ? `<td>${names[hit.player === 1 ? 1 : 0]}</td>` : '';
-      return `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td>${who}<td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>`;
-    })
+  const whoCell = (entry) => (names ? `<td>${entry.player === 0 || entry.player === 1 ? names[entry.player] : ''}</td>` : '');
+  const rows = session.hits.map((hit, i) => {
+    const where = session.scored
+      ? capital(describeJudged(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call), game, target))
+      : `${Math.round(hit.x * 100)}% across, ${Math.round(hit.y * 100)}% down`;
+    const who = names ? `<td>${names[hit.player === 1 ? 1 : 0]}</td>` : '';
+    return { tMs: hit.tMs, html: `<tr><td>${i + 1}</td><td>${formatClock(hit.tMs)}</td>${who}<td>${where}</td><td>${confidenceWord(hit.confidence)}</td></tr>` };
+  });
+  const refusedRow = (entry, why) => {
+    const place = refusedPlace(target, entry, session.scored);
+    return {
+      tMs: entry.tMs,
+      html: `<tr class="hit-table__refused"><td>–</td><td>${formatClock(entry.tMs)}</td>${whoCell(entry)}<td><strong>Not counted:</strong> ${why}${place ? ` · ${place}` : ''}</td><td>–</td></tr>`,
+    };
+  };
+  for (const entry of session.refused ?? []) rows.push(refusedRow(entry, skipWords(entry.reason)));
+  for (const entry of session.faint?.list ?? []) rows.push(refusedRow(entry, 'too faint'));
+  // In the order they happened. At the same moment, a hit comes before what was refused.
+  return rows
+    .map((row, i) => ({ ...row, i }))
+    .sort((p, q) => p.tMs - q.tMs || p.i - q.i)
+    .map((row) => row.html)
     .join('');
 }
 
@@ -229,6 +258,8 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
   const refused = totalSkips(session.notCounted);
   const faint = session.faint?.count ?? 0;
   const denied = [refused ? describeSkips(session.notCounted) : '', faint ? `${faint} too faint to count` : ''].filter(Boolean).join(' · ');
+  // How many of those have a note of their own to list. An older session has only the counts, and only the first of a long run are kept.
+  const unlisted = refused + faint - (session.refused?.length ?? 0) - (session.faint?.list?.length ?? 0);
   return `
     ${
       session.simulated
@@ -288,7 +319,9 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
         denied
           ? `<details class="denied">
               <summary><span class="denied__label">Seen but not counted</span><span class="denied__what">${denied}</span></summary>
-              <p class="fine-print">Times the app saw something and did not count it. A flash the camera never caught is not here. These are the hits it did count:</p>
+              <p class="fine-print">Every hit that was counted, and among them, marked, each time the app saw something and did not count it. A flash the camera never caught is not here.${
+                unlisted > 0 ? ` ${unlisted} of the ones not counted ${unlisted === 1 ? 'is' : 'are'} not in the list: ${session.refused || !refused ? 'only the first of a long run are kept' : 'this session was saved before each one was noted'}.` : ''
+              }</p>
               <table class="hit-table">
                 <thead><tr><th scope="col">#</th><th scope="col">Time</th>${summary.players ? '<th scope="col">Who</th>' : ''}<th scope="col">${session.scored ? 'Score' : 'Place in the picture'}</th><th scope="col">Signal</th></tr></thead>
                 <tbody>${hitRowsHtml(session)}</tbody>

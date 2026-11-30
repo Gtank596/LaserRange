@@ -100,6 +100,8 @@ const CAMERA_STALL_MS = 2000;
 
 /** How many flashes too faint to count are saved with a session in full. All of them are counted. */
 const FAINT_KEPT = 60;
+/** The same for the times something was seen and refused. */
+const REFUSED_KEPT = 60;
 
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
@@ -666,6 +668,8 @@ export function sessionScreen(root) {
       paused: false,
       // What was seen and not counted, and why (saved with the session).
       skips: createSkipCounter(),
+      // Each time something was seen and refused: when, why, and where if the app knows (the first of them; skips has the counts).
+      refused: [],
       // Flashes that got part of the way to counting (detection/pipeline.js): how many, and the first of them in full.
       faint: { count: 0, list: [] },
       // How bright the sheet is to the camera, read when the session ends.
@@ -700,7 +704,7 @@ export function sessionScreen(root) {
         }
         live.clock.start(frame.now);
         const result = pipeline.process(image.data, frame.now);
-        live.skips.note(result.status, result.event);
+        for (const reason of live.skips.note(result.status, result.event)) addRefused(reason, result, frame.now);
         live.scene = result.status;
         if (result.status !== 'ok') live.disturbed = { kind: result.status, at: frame.now };
         if (result.event?.accepted) addHit(inPicture(result.event));
@@ -853,6 +857,29 @@ export function sessionScreen(root) {
     renderLive();
   }
 
+  /**
+   * Notes one time the app saw something and refused it, for the list on the result.
+   * A flash refused for its timing or for staying lit has a place, and so has something too big;
+   * movement and a change of the whole picture have none.
+   */
+  function addRefused(reason, result, now) {
+    if (live.refused.length >= REFUSED_KEPT) return;
+    const spot = reason === 'persistent' || reason === 'cooldown' ? result.event : reason === 'large' ? result.largest : null;
+    const entry = { tMs: Math.round(live.clock.elapsed(spot?.t ?? now)), reason };
+    if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.y)) {
+      const at = live.view ? fromView(live.view, spot) : spot;
+      entry.x = round(at.x);
+      entry.y = round(at.y);
+      if (live.mapper) {
+        const place = live.mapper.imageToTarget(at.x, at.y);
+        entry.targetX = round(place.x);
+        entry.targetY = round(place.y);
+      }
+    }
+    if (live.match) entry.player = live.match.now;
+    live.refused.push(entry);
+  }
+
   /** Notes a flash that was seen but was too faint to count. It is not a hit. */
   function addFaint(faint) {
     const at = live.view ? fromView(live.view, faint) : faint;
@@ -868,6 +895,7 @@ export function sessionScreen(root) {
       entry.targetX = round(place.x);
       entry.targetY = round(place.y);
     }
+    if (live.match) entry.player = live.match.now;
     live.faint.list.push(entry);
   }
 
@@ -1094,6 +1122,8 @@ export function sessionScreen(root) {
       ...(session.view ? { view: { x: round(session.view.x), y: round(session.view.y), w: round(session.view.w), h: round(session.view.h) } } : {}),
       notCounted: session.skips.counts(),
       // Flashes seen but too faint to count, and how bright the sheet was to the camera (0-255; luma90 is about the white paper).
+      // Each refusal counted in notCounted, as far as they were kept: when, why, and where if known.
+      ...(session.refused.length ? { refused: session.refused } : {}),
       ...(session.faint.count ? { faint: session.faint } : {}),
       ...(light ? { light } : {}),
       // The camera stopped giving frames while the picture of the target covered it, and the camera view was put back.

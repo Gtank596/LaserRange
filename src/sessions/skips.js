@@ -36,12 +36,21 @@ export function createSkipCounter() {
      * Call once per analysed frame.
      * @param {string} status the frame's status from the pipeline
      * @param {{ accepted: boolean, reason?: string } | null} [event] the event the frame closed, if any
+     * @returns {string[]} the reasons this frame added one to, usually none: so each can be noted where it happened
      */
     note(status, event = null) {
-      if (STATE_REASONS.has(status) && status !== previous) counts[status] += 1;
+      const added = [];
+      if (STATE_REASONS.has(status) && status !== previous) {
+        counts[status] += 1;
+        added.push(status);
+      }
       // 'adapting' is the detector catching up after a change: part of the same spell.
       if (status !== 'adapting') previous = status;
-      if (event && !event.accepted && EVENT_REASONS.has(event.reason)) counts[event.reason] += 1;
+      if (event && !event.accepted && EVENT_REASONS.has(event.reason)) {
+        counts[event.reason] += 1;
+        added.push(event.reason);
+      }
+      return added;
     },
     /** Starts a fresh run of frames (after a pause): the next state counts as a new spell. */
     breakRun() {
@@ -52,6 +61,9 @@ export function createSkipCounter() {
     },
   };
 }
+
+/** A reason in words: "too soon after a hit". An unknown one is given back as it is. */
+export const skipWords = (reason) => WORDS[reason] ?? String(reason);
 
 /** Total across all reasons; 0 for a missing or damaged record. */
 export function totalSkips(counts) {

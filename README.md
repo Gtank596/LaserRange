@@ -672,16 +672,26 @@ settings), or a session could not start or was stopped.
 - **The list of hits is folded away** under "Seen but not counted", and that line is only there when the app
   did refuse something (too big, movement, too soon after a hit, stayed lit, or too faint). A session in
   which nothing was refused shows no list of hits; the export still has every hit.
+- **What was not counted is in that list too,** among the hits in the order it happened. Each such row is
+  tinted with a bar at its edge, has a dash for a number, and says "Not counted:" with the reason and, when
+  the app knows it, where it was ("Not counted: too soon after a hit · Ring 7"). A flash refused for its
+  timing or for staying lit has a place, and so has something too big; movement and a change of the whole
+  picture have none. With two players the row names whose turn it was.
+  A session now saves a note of each refusal for this (`refused`: when, why, where; the first 60), beside the
+  counts it always saved. A session saved before that has the counts only, and its list says so.
 - **The closing note is gone** ("A session records what the camera detected..."). Gabriel will say it in
   person when he hands the gift over. It is still true: a flash the camera did not see is not counted and is
   not shown as a miss, and how many cartridge flashes are missed has not been measured.
-- The same result is shown for a saved session in History, where Copy as text and Delete are as they were.
+- The same result is shown for a saved session in History. There the buttons between the hit map and Details
+  are Copy as text and the square delete button, and delete asks first in the same way.
 - **The two graph colours** are steps of the app's teal and amber, #3DA888 and #C7803E, checked for the dark
   card with a palette validator: lightness, separation for the common kinds of colour blindness, and
   contrast all pass. The app's own teal and amber are brighter than that check's band for dark backgrounds.
 - **Not verified:** on the phone. Checked in a desktop browser: a Bullseye session run and ended, the delete
   question answered both ways, and saved sessions made up for the purpose to see the other graphs (a 301
-  match, a Clear the stall with refused flashes, a Rescue run with a hit that cost points).
+  match, a Clear the stall with refused flashes, a Rescue run with a hit that cost points). The list with
+  what was not counted: a simulated session in which the app refused one flash for staying lit, which was
+  saved, listed in its place and marked; and a saved session deleted from History through the question.
 
 **Quick start.** The Game card has a round play button in its top right corner, in line with its heading. It
 does what Start session at the bottom of the screen does, for someone who has the target and game set already
