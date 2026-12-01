@@ -130,16 +130,12 @@ export function sessionScreen(root) {
 
         <section class="card" aria-labelledby="s-game-title">
           <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2><button class="quick-start" id="s-quick" type="button" aria-label="Start session now" title="Start session now">${icons.play}</button></div>
-          <div class="stack" id="s-game"></div>
-        </section>
-
-        <section class="card" id="s-distance-card" aria-labelledby="s-distance-title">
-          <div class="card__head"><h2 class="card__title" id="s-distance-title">Distance</h2></div>
-          <div class="field">
-            <label for="s-distance">How far you are from the target</label>
+          <div class="distance-row" id="s-distance-row">
+            <label for="s-distance">Distance <small>from you to the target</small></label>
             <select id="s-distance"></select>
           </div>
           <p class="fine-print field-need" id="s-distance-need" hidden>${icons.alert}<span>Choose how far away you are, then start.</span></p>
+          <div class="stack" id="s-game"></div>
         </section>
 
         <section class="card" aria-labelledby="s-players-title">
@@ -340,7 +336,11 @@ export function sessionScreen(root) {
     });
 
   // The distance: chosen once, remembered, and asked for before a session can start (sessions/distance.js).
+  // It sits at the top of the Game card, where it is seen on the way to the games and beside the best it decides.
   // The list is filled here and never drawn again: a list that has just been used is left alone.
+  // Until one is chosen the list is outlined, and says "Choose…".
+  const markDistance = () => $('#s-distance-row').classList.toggle('is-unset', options.distanceYd === null);
+  markDistance();
   {
     const chosen = options.distanceYd;
     // A distance remembered from before that is not on the list is still offered, as itself.
@@ -352,6 +352,7 @@ export function sessionScreen(root) {
     options.distanceYd = yards;
     if (yards !== null) saveDistance(yards);
     $('#s-distance-need').hidden = true;
+    markDistance();
     // The best so far is the best at this distance.
     picker.refresh();
   });
@@ -572,7 +573,7 @@ export function sessionScreen(root) {
     // A session with the camera needs to know how far away the person is. The test pattern has no one standing anywhere.
     if (options.source !== 'synthetic' && !options.distanceYd) {
       $('#s-distance-need').hidden = false;
-      $('#s-distance-card').scrollIntoView({ block: 'center' });
+      $('#s-distance-row').scrollIntoView({ block: 'center' });
       return;
     }
     // A browser only lets a page speak if it first does so from a tap. This is that tap.

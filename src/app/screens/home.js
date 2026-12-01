@@ -49,7 +49,6 @@ export function homeScreen(root) {
     <main class="screen">
       <header class="app-bar">
         <h1 class="brand">${icons.logo}<span>LASERRANGE</span></h1>
-        <span class="chip chip--demo">${icons.flask}Demo build</span>
       </header>
 
       <div class="stack" id="home-summary" aria-live="polite"></div>

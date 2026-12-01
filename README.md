@@ -1231,8 +1231,10 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 How far the person shooting is from the target, in yards. Added Nov 30 at Gabriel's asking: distance matters
 in shooting practice, and a session at 3 yards is not the same feat as one at 10.
 
-- **Chosen on the session screen,** in a Distance card between Game and Players: a list of every yard from 1
-  to 15, then 20, 25, 30, 40 and 50.
+- **Chosen on the session screen,** at the top of the Game card, above the games: a list of every yard from 1
+  to 15, then 20, 25, 30, 40 and 50. It had a card of its own between Game and Players until Dec 1, where it
+  was easy to miss; in the Game card it is passed on the way to the games and sits beside the "Best so far"
+  line it decides. Until a distance has been chosen the list says "Choose…" and has a dashed outline.
 - **Required, and remembered.** A session with the camera will not start until a distance has been chosen:
   pressing Start (either button) without one shows "Choose how far away you are, then start." under the list
   and brings it into view. Once chosen it is kept on the device, so it only needs changing when the person
