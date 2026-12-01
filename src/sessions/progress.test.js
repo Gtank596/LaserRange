@@ -33,7 +33,7 @@ describe('progress, game by game', () => {
   it('draws a game once it has two sessions that count, oldest first', () => {
     const { series } = buildProgress([bullseye(22, [9, 9, 8, 9, 10]), bullseye(20, [6, 7, 5, 8, 6]), bullseye(21, [7, 8])]);
     expect(series).toHaveLength(1);
-    expect(series[0]).toMatchObject({ key: 'lr-10|bullseye', label: 'Rings · Bullseye' });
+    expect(series[0]).toMatchObject({ key: 'lr-10|bullseye|', label: 'Rings · Bullseye' });
     const points = series[0].measures.find((measure) => measure.key === 'share');
     // The session of two hits could not have set a record, so it is not on the chart.
     expect(points.points.map((point) => [point.id, point.value])).toEqual([
@@ -144,5 +144,36 @@ describe('a session in the list', () => {
     const hits = [...Array.from({ length: 10 }, (_, i) => ({ ...onRing(7, i), player: 0 })), ...Array.from({ length: 10 }, (_, i) => ({ ...onRing(9, i + 10), player: 1 }))];
     expect(sessionResult(session(20, rings, { id: 'bullseye' }, hits, { players }))).toBe('Dad won · Gabriel 70 points, Dad 90 points');
     expect(sessionResult(session(20, rings, { id: 'bullseye' }, hits.slice(0, 11), { players }))).toBe('Not played out · Gabriel 70 points, Dad 9 points');
+  });
+});
+
+describe('distance, in progress and bests', () => {
+  const near = (n, ringsHit) => bullseye(n, ringsHit, { distanceYd: 3 });
+  const far = (n, ringsHit) => bullseye(n, ringsHit, { distanceYd: 10 });
+
+  it('charts a game on a target for each distance by itself, and says the distance', () => {
+    const { series } = buildProgress([near(20, [9, 9, 9, 9, 9]), near(21, [10, 9, 10, 9, 10]), far(22, [6, 7, 5, 8, 6]), far(23, [7, 8, 6, 8, 7])]);
+    expect(series.map((item) => item.label)).toEqual(['Rings · Bullseye · 10 yd', 'Rings · Bullseye · 3 yd']);
+    expect(series[0].measures[0].points.map((point) => point.id)).toEqual(['s22', 's23']);
+    expect(series[1].measures[0].points.map((point) => point.id)).toEqual(['s20', 's21']);
+  });
+
+  it('does not chart two sessions at different distances as one line', () => {
+    expect(buildProgress([near(20, [9, 9, 9, 9, 9]), far(21, [6, 7, 5, 8, 6])]).series).toEqual([]);
+  });
+
+  it('keeps a best for each distance, so a far one is not judged against a near one', () => {
+    const bests = allBests([near(20, [10, 10, 10, 10, 10]), far(21, [6, 7, 5, 8, 6]), far(22, [7, 8, 6, 8, 7])]);
+    expect(bests.map((best) => [best.label, best.sessionId, best.distanceYd])).toEqual([
+      ['Rings · Bullseye · 10 yd', 's22', 10],
+      ['Rings · Bullseye · 3 yd', 's20', 3],
+    ]);
+  });
+
+  it('keeps sessions from before distances were asked for as a group of their own', () => {
+    const bests = allBests([bullseye(20, [9, 9, 9, 9, 9]), near(21, [6, 7, 5, 8, 6])]);
+    expect(bests.map((best) => best.label)).toEqual(['Rings · Bullseye · 3 yd', 'Rings · Bullseye']);
+    expect(comboLabel('lr-10', 'bullseye', 7)).toBe('Rings · Bullseye · 7 yd');
+    expect(comboLabel('lr-10', 'bullseye', null)).toBe('Rings · Bullseye');
   });
 });

@@ -4,6 +4,7 @@ import { summarizeSession } from '../../sessions/metrics.js';
 import { allBests, buildProgress, sessionResult, sessionTitle } from '../../sessions/progress.js';
 import { describePerformance } from '../../sessions/records.js';
 import { activeFilters, cleanFilter, filterChoices, filterSessions, NO_FILTER, ORDER_CHOICES, PLAYER_CHOICES, WHEN_CHOICES } from '../../sessions/search.js';
+import { formatDistance } from '../../sessions/distance.js';
 import { getSessionStore } from '../../sessions/store.js';
 import { icons } from '../../ui/icons.js';
 import { attachSessionCharts } from '../../ui/sessionCharts.js';
@@ -68,7 +69,7 @@ function sessionRowHtml(session, holdsBest) {
     <li>
       <a class="row-link session-row" href="#/history/${encodeURIComponent(session.id)}">
         <span class="session-row__thumb">${thumb}</span>
-        <span class="row-link__text">${sessionTitle(session)}<small>${timeOfDay(new Date(session.startedAt))} · ${sessionResult(session)}</small><span class="row-link__tags">${tags.join('')}</span></span>
+        <span class="row-link__text">${sessionTitle(session)}<small>${[timeOfDay(new Date(session.startedAt)), formatDistance(session.distanceYd), sessionResult(session)].filter(Boolean).join(' · ')}</small><span class="row-link__tags">${tags.join('')}</span></span>
         ${icons.forward}
       </a>
     </li>`;
@@ -147,6 +148,7 @@ function filterHtml(sessions, filter) {
       <div class="controls">
         <div class="field"><label for="f-target">Target</label><select id="f-target">${optionsHtml([{ value: 'all', label: 'Any target' }, ...choices.targets], filter.target)}</select></div>
         <div class="field"><label for="f-game">Game</label><select id="f-game">${optionsHtml([{ value: 'all', label: 'Any game' }, ...choices.games], filter.game)}</select></div>
+        ${choices.distances.length ? `<div class="field"><label for="f-distance">Distance</label><select id="f-distance">${optionsHtml([{ value: 'all', label: 'Any distance' }, ...choices.distances], filter.distance)}</select></div>` : ''}
         <div class="field"><label for="f-players">Players</label><select id="f-players">${optionsHtml(PLAYER_CHOICES, filter.players)}</select></div>
         <div class="field"><label for="f-when">When</label><select id="f-when">${optionsHtml(WHEN_CHOICES, filter.when)}</select></div>
         <div class="field"><label for="f-order">Order</label><select id="f-order">${optionsHtml(ORDER_CHOICES, filter.order)}</select></div>
@@ -248,6 +250,7 @@ export function historyScreen(root) {
           text: $('#f-text').value,
           target: $('#f-target').value,
           game: $('#f-game').value,
+          distance: $('#f-distance')?.value ?? 'all',
           players: $('#f-players').value,
           when: $('#f-when').value,
           order: $('#f-order').value,
@@ -260,7 +263,10 @@ export function historyScreen(root) {
       $('#f-clear').addEventListener('click', () => {
         historyFilter = { ...NO_FILTER };
         $('#f-text').value = '';
-        for (const [id, value] of [['f-target', 'all'], ['f-game', 'all'], ['f-players', 'any'], ['f-when', 'any'], ['f-order', 'new']]) $(`#${id}`).value = value;
+        for (const [id, value] of [['f-target', 'all'], ['f-game', 'all'], ['f-distance', 'all'], ['f-players', 'any'], ['f-when', 'any'], ['f-order', 'new']]) {
+          const control = $(`#${id}`);
+          if (control) control.value = value;
+        }
         $('#f-bests').checked = false;
         showList();
       });

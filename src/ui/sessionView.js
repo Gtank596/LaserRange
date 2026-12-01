@@ -4,6 +4,7 @@ import { getTarget } from '../calibration/targets.js';
 import { confidenceWord } from '../detection/params.js';
 import { callAfter, COUNTDOWN_START, describeJudged, downShapes, gameLabel, gameRules, GOAL_ZONES, goalShape, judgeHit } from '../games/games.js';
 import { hasEnd, matchRules, matchSetup, playerHeadline } from '../games/match.js';
+import { formatDistance } from '../sessions/distance.js';
 import { summarizeSession } from '../sessions/metrics.js';
 import { describePerformance } from '../sessions/records.js';
 import { describeSkips, skipWords, totalSkips } from '../sessions/skips.js';
@@ -292,6 +293,7 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
       ${sessionChartsHtml(session)}
       <dl class="metrics">
         <div class="metric metric--wide"><dt>Started</dt><dd>${formatWhen(session.startedAt)}</dd></div>
+        ${formatDistance(session.distanceYd) ? `<div class="metric metric--wide"><dt>Distance</dt><dd>${formatDistance(session.distanceYd)} <small>as chosen before the session</small></dd></div>` : ''}
         <div class="metric"><dt>Length</dt><dd>${formatClock(session.durationMs)}${session.pausedMs >= 1000 ? ` <small>plus ${formatClock(session.pausedMs)} paused</small>` : ''}</dd></div>
         <div class="metric"><dt>Shots</dt><dd>${summary.hits}${summary.scored ? ` <small>${summary.onTarget} hit${summary.onTarget === 1 ? '' : 's'}, ${summary.misses} miss${summary.misses === 1 ? '' : 'es'}</small>` : ''}</dd></div>
         ${

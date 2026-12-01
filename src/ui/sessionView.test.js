@@ -148,3 +148,11 @@ describe('shots, hits and misses', () => {
     expect(summarizeSession(rescue)).toMatchObject({ onTarget: 1, misses: 0, score: -10 });
   });
 });
+
+describe('the distance on a result', () => {
+  it('is shown as it was chosen, and left out of a session that has none', () => {
+    expect(sessionSummaryHtml({ ...base, notCounted: none, distanceYd: 7 })).toContain('<dt>Distance</dt><dd>7 yd <small>as chosen before the session</small></dd>');
+    expect(sessionSummaryHtml({ ...base, notCounted: none })).not.toContain('<dt>Distance</dt>');
+  });
+});
+

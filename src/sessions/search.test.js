@@ -86,12 +86,44 @@ describe('searching and filtering the sessions', () => {
     const choices = filterChoices(SESSIONS);
     expect(choices.targets.map((item) => item.label)).toEqual(['Rings', 'Deer', 'Darts', 'No target']);
     expect(choices.games.map((item) => item.label)).toEqual(['Bullseye', 'Ring hunt', 'Free aim', '301']);
-    expect(filterChoices([])).toEqual({ targets: [], games: [] });
+    expect(filterChoices([])).toEqual({ targets: [], games: [], distances: [] });
   });
 
   it('makes a usable filter of anything', () => {
     expect(cleanFilter(undefined)).toEqual(NO_FILTER);
     expect(cleanFilter({ text: 5, players: '3', when: 'never', order: 'sideways', bests: 'yes' })).toEqual(NO_FILTER);
-    expect(cleanFilter({ text: 'x', target: 'deer', game: 'zones', players: '2', when: '7', bests: true, order: 'old' })).toEqual({ text: 'x', target: 'deer', game: 'zones', players: '2', when: '7', bests: true, order: 'old' });
+    expect(cleanFilter({ text: 'x', target: 'deer', game: 'zones', distance: '7', players: '2', when: '7', bests: true, order: 'old' })).toEqual({ text: 'x', target: 'deer', game: 'zones', distance: '7', players: '2', when: '7', bests: true, order: 'old' });
+  });
+});
+
+describe('filtering by distance', () => {
+  const near = make('near', ago(1), rings, { id: 'bullseye' }, { distanceYd: 3 });
+  const far = make('far', ago(2), rings, { id: 'bullseye' }, { distanceYd: 10 });
+  const unknown = make('unknown', ago(3), rings, { id: 'bullseye' });
+  const all = [near, far, unknown];
+  const found = (filter) => filterSessions(all, filter, { now: NOW }).map((session) => session.id);
+
+  it('keeps the sessions shot from one distance, or the ones that have none', () => {
+    expect(found({ distance: '3' })).toEqual(['near']);
+    expect(found({ distance: '10' })).toEqual(['far']);
+    expect(found({ distance: 'none' })).toEqual(['unknown']);
+    expect(found({ distance: 'all' })).toEqual(['near', 'far', 'unknown']);
+    expect(activeFilters({ distance: '3' })).toBe(1);
+  });
+
+  it('offers the distances that were used, nearest first, and "No distance" when some sessions have none', () => {
+    expect(filterChoices(all).distances).toEqual([
+      { value: '3', label: '3 yd' },
+      { value: '10', label: '10 yd' },
+      { value: 'none', label: 'No distance' },
+    ]);
+    expect(filterChoices([near, far]).distances.map((item) => item.label)).toEqual(['3 yd', '10 yd']);
+    // With no distance anywhere there is nothing to choose between.
+    expect(filterChoices([unknown]).distances).toEqual([]);
+  });
+
+  it('finds a distance typed as words', () => {
+    expect(found({ text: '10 yd' })).toEqual(['far']);
+    expect(found({ text: '3 yards' })).toEqual(['near']);
   });
 });

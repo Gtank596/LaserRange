@@ -191,7 +191,7 @@ export function mountGamePicker(container, { game, target: firstTarget = TEN_RIN
     const record = active && best ? best(target, current) : null;
     if (!record) return '';
     const when = new Date(record.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `<p class="best-line">${icons.trophy}<span>Best so far: <strong>${describePerformance(record)}</strong> <small>${record.by ? `${record.by}, ` : ''}${when}</small></span></p>`;
+    return `<p class="best-line">${icons.trophy}<span>Best so far${record.distanceYd ? ` at ${record.distanceYd} yd` : ''}: <strong>${describePerformance(record)}</strong> <small>${record.by ? `${record.by}, ` : ''}${when}</small></span></p>`;
   };
 
   const render = () => {

@@ -1,8 +1,9 @@
 import { getTarget } from '../calibration/targets.js';
 import { COUNTDOWN_START, GAMES, ringShort } from '../games/games.js';
 import { playerHeadline } from '../games/match.js';
+import { formatDistance, sessionDistance } from './distance.js';
 import { summarizeSession } from './metrics.js';
-import { beats, performances } from './records.js';
+import { beats, performances, readRecordKey, recordKey } from './records.js';
 import { MIN_TREND_POINTS, TREND_LIMIT } from './trends.js';
 
 // What History shows besides the sessions themselves:
@@ -20,6 +21,7 @@ import { MIN_TREND_POINTS, TREND_LIMIT } from './trends.js';
 //   for a time a call, a finished game for hits to finish.
 // - In a match each player's part is a point of its own, with their name.
 // - A chart needs at least two points, and only the latest are drawn.
+// - A game on a target is charted for each distance by itself (distance.js).
 
 /** What each measure is called, its unit, which way is better, and a line saying what it is. */
 const MEASURES = Object.freeze({
@@ -34,9 +36,10 @@ const kindOf = (gameId) => (gameId === 'countdown' || gameId === 'clear' ? 'fini
 
 const byStart = (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt);
 
-/** "Darts · 301", "Rings · Bullseye": a game on a target, as History names it. */
-export function comboLabel(targetId, gameId) {
-  return `${getTarget(targetId).name} · ${GAMES[gameId]?.name ?? gameId}`;
+/** "Darts · 301", "Rings · Bullseye · 7 yd": a game on a target, and the distance when there is one, as History names it. */
+export function comboLabel(targetId, gameId, distanceYd = null) {
+  const distance = formatDistance(distanceYd);
+  return `${getTarget(targetId).name} · ${GAMES[gameId]?.name ?? gameId}${distance ? ` · ${distance}` : ''}`;
 }
 
 /**
@@ -64,8 +67,10 @@ export function buildProgress(sessions, { limit = TREND_LIMIT } = {}) {
     const summary = summarizeSession(session);
     const targetId = getTarget(session.targetId ?? undefined).id;
     const gameId = summary.game.id;
-    const key = `${targetId}|${gameId}`;
-    if (!combos.has(key)) combos.set(key, { key, label: comboLabel(targetId, gameId), gameId, latestAt: session.startedAt, main: [], group: [] });
+    // Each distance is a chart of its own: three yards and ten do not belong on one line.
+    const distanceYd = sessionDistance(session);
+    const key = recordKey(targetId, gameId, distanceYd);
+    if (!combos.has(key)) combos.set(key, { key, label: comboLabel(targetId, gameId, distanceYd), gameId, latestAt: session.startedAt, main: [], group: [] });
     const combo = combos.get(key);
     combo.latestAt = session.startedAt;
     for (const done of performances(session)) {
@@ -109,7 +114,10 @@ export function allBests(sessions) {
     if (!held || beats(done, held) || (!beats(held, done) && done.startedAt < held.startedAt)) best.set(done.key, done);
   }
   return [...best.values()]
-    .map((done) => ({ ...done, label: comboLabel(...done.key.split('|')) }))
+    .map((done) => {
+      const { targetId, gameId, distanceYd } = readRecordKey(done.key);
+      return { ...done, label: comboLabel(targetId, gameId, distanceYd) };
+    })
     .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }
 

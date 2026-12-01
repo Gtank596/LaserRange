@@ -1,6 +1,7 @@
 import { getTarget, TARGETS } from '../calibration/targets.js';
 import { GAMES } from '../games/games.js';
 import { matchSetup } from '../games/match.js';
+import { formatDistance, sessionDistance } from './distance.js';
 import { summarizeSession } from './metrics.js';
 import { sessionResult, sessionTitle } from './progress.js';
 
@@ -12,7 +13,7 @@ import { sessionResult, sessionTitle } from './progress.js';
 // here is saved: the filter lasts while the app is open.
 
 /** No filtering: every session, newest first. */
-export const NO_FILTER = Object.freeze({ text: '', target: 'all', game: 'all', players: 'any', when: 'any', bests: false, order: 'new' });
+export const NO_FILTER = Object.freeze({ text: '', target: 'all', game: 'all', distance: 'all', players: 'any', when: 'any', bests: false, order: 'new' });
 
 export const PLAYER_CHOICES = Object.freeze([
   { value: 'any', label: 'One or two' },
@@ -42,6 +43,8 @@ export function cleanFilter(value) {
     text: typeof from.text === 'string' ? from.text : '',
     target: typeof from.target === 'string' ? from.target : 'all',
     game: typeof from.game === 'string' ? from.game : 'all',
+    // 'all', a number of yards as text ("7"), or 'none' for sessions that have no distance.
+    distance: typeof from.distance === 'string' ? from.distance : 'all',
     players: isOneOf(PLAYER_CHOICES, from.players) ? from.players : 'any',
     when: isOneOf(WHEN_CHOICES, from.when) ? from.when : 'any',
     bests: from.bests === true,
@@ -52,7 +55,7 @@ export function cleanFilter(value) {
 /** How many things a filter narrows the list by. The order narrows nothing, so it does not count. */
 export function activeFilters(filter) {
   const f = cleanFilter(filter);
-  return [f.text.trim() !== '', f.target !== 'all', f.game !== 'all', f.players !== 'any', f.when !== 'any', f.bests].filter(Boolean).length;
+  return [f.text.trim() !== '', f.target !== 'all', f.game !== 'all', f.distance !== 'all', f.players !== 'any', f.when !== 'any', f.bests].filter(Boolean).length;
 }
 
 /** The target and game a session is filed under: 'none' for a session with no target. */
@@ -65,7 +68,8 @@ function filedUnder(session) {
  * The targets and games there is anything to filter by: only those some
  * session used, in the app's own order.
  * @param {import('./metrics.js').SessionRecord[]} sessions
- * @returns {{ targets: { value: string, label: string }[], games: { value: string, label: string }[] }}
+ * @returns {{ targets: { value: string, label: string }[], games: { value: string, label: string }[], distances: { value: string, label: string }[] }}
+ *   distances: the ones sessions were shot from, nearest first, and "No distance" when some have one and some have none
  */
 export function filterChoices(sessions) {
   const used = sessions.map(filedUnder);
@@ -76,14 +80,19 @@ export function filterChoices(sessions) {
   const games = Object.values(GAMES)
     .filter((game) => used.some((item) => item.game === game.id))
     .map((game) => ({ value: game.id, label: game.name }));
-  return { targets, games };
+  const yards = [...new Set(sessions.map(sessionDistance).filter((value) => value !== null))].sort((a, b) => a - b);
+  const distances = yards.map((value) => ({ value: String(value), label: formatDistance(value) }));
+  if (distances.length && sessions.some((session) => sessionDistance(session) === null)) distances.push({ value: 'none', label: 'No distance' });
+  return { targets, games, distances };
 }
 
 /** Everything about a session that words can be looked for in: what it was, how it came out, who played, and the day. */
 function searchText(session) {
   const names = matchSetup(session.players)?.names ?? [];
   const day = new Date(session.startedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  return `${sessionTitle(session)} ${sessionResult(session)} ${names.join(' ')} ${day}${session.simulated ? ' simulated' : ''}`.toLowerCase();
+  const yards = sessionDistance(session);
+  const distance = yards === null ? '' : ` ${yards} yd ${yards} yards`;
+  return `${sessionTitle(session)} ${sessionResult(session)} ${names.join(' ')} ${day}${distance}${session.simulated ? ' simulated' : ''}`.toLowerCase();
 }
 
 /**
@@ -102,6 +111,10 @@ export function filterSessions(sessions, filter, { now = new Date(), bestIds = n
     if (f.bests && !bestIds.has(session.id)) return false;
     const two = Boolean(session.scored && matchSetup(session.players));
     if ((f.players === '1' && two) || (f.players === '2' && !two)) return false;
+    if (f.distance !== 'all') {
+      const yards = sessionDistance(session);
+      if (f.distance === 'none' ? yards !== null : yards !== Number(f.distance)) return false;
+    }
     if (f.target !== 'all' || f.game !== 'all') {
       const filed = filedUnder(session);
       if (f.target !== 'all' && filed.target !== f.target) return false;

@@ -14,6 +14,7 @@ import { callables, callAfter, callBanner, cleanGame, describeJudged, firstCall,
 import { canShoot, cleanPlayers, hasEnd, HITS_EACH_CHOICES, matchAfterHit, matchRules, matchSetup, newMatch, passTurn, playerHeadline, savePlayers, TURN_CHOICES, turnLeft, turnLine } from '../../games/match.js';
 import { createSessionClock } from '../../sessions/clock.js';
 import { newSessionId, summarizeSession } from '../../sessions/metrics.js';
+import { DISTANCE_CHOICES, formatDistance, saveDistance } from '../../sessions/distance.js';
 import { bestFor, newBests } from '../../sessions/records.js';
 import { createSkipCounter } from '../../sessions/skips.js';
 import { getSessionStore } from '../../sessions/store.js';
@@ -130,6 +131,15 @@ export function sessionScreen(root) {
         <section class="card" aria-labelledby="s-game-title">
           <div class="card__head"><h2 class="card__title" id="s-game-title">Game</h2><button class="quick-start" id="s-quick" type="button" aria-label="Start session now" title="Start session now">${icons.play}</button></div>
           <div class="stack" id="s-game"></div>
+        </section>
+
+        <section class="card" id="s-distance-card" aria-labelledby="s-distance-title">
+          <div class="card__head"><h2 class="card__title" id="s-distance-title">Distance</h2></div>
+          <div class="field">
+            <label for="s-distance">How far you are from the target</label>
+            <select id="s-distance"></select>
+          </div>
+          <p class="fine-print field-need" id="s-distance-need" hidden>${icons.alert}<span>Choose how far away you are, then start.</span></p>
         </section>
 
         <section class="card" aria-labelledby="s-players-title">
@@ -315,7 +325,8 @@ export function sessionScreen(root) {
       // The match is decided differently in a game with an end.
       renderPlayers();
     },
-    best: (target, game) => bestFor(saved, target.id, game.id),
+    // The best at the distance chosen: three yards and ten are not the same feat.
+    best: (target, game) => bestFor(saved, target.id, game.id, options.distanceYd),
   });
   getSessionStore()
     .then((store) => store.list())
@@ -327,6 +338,23 @@ export function sessionScreen(root) {
     .catch(() => {
       // Without the saved sessions there are no bests to show; everything else works.
     });
+
+  // The distance: chosen once, remembered, and asked for before a session can start (sessions/distance.js).
+  // The list is filled here and never drawn again: a list that has just been used is left alone.
+  {
+    const chosen = options.distanceYd;
+    // A distance remembered from before that is not on the list is still offered, as itself.
+    const yards = DISTANCE_CHOICES.includes(chosen) || chosen === null ? DISTANCE_CHOICES : [...DISTANCE_CHOICES, chosen].sort((a, b) => a - b);
+    $('#s-distance').innerHTML = `<option value=""${chosen === null ? ' selected' : ''}>Choose…</option>${yards.map((value) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${formatDistance(value)}</option>`).join('')}`;
+  }
+  $('#s-distance').addEventListener('change', (event) => {
+    const yards = event.target.value === '' ? null : Number(event.target.value);
+    options.distanceYd = yards;
+    if (yards !== null) saveDistance(yards);
+    $('#s-distance-need').hidden = true;
+    // The best so far is the best at this distance.
+    picker.refresh();
+  });
 
   /** How a match will be decided, as the players are set now, for the line under the Players card's settings. */
   function playersRules() {
@@ -541,6 +569,12 @@ export function sessionScreen(root) {
   /** Opens the camera, then finds the target (or not, as the settings say) and begins counting. */
   async function start() {
     if (live || finding || starting) return;
+    // A session with the camera needs to know how far away the person is. The test pattern has no one standing anywhere.
+    if (options.source !== 'synthetic' && !options.distanceYd) {
+      $('#s-distance-need').hidden = false;
+      $('#s-distance-card').scrollIntoView({ block: 'center' });
+      return;
+    }
     // A browser only lets a page speak if it first does so from a tap. This is that tap.
     const chosen = cleanGame(options.game, getTarget(options.targetId));
     // Two players, when there is a target to score them on (games/match.js).
@@ -554,6 +588,8 @@ export function sessionScreen(root) {
     setStatus('info', 'Starting…', options.source === 'synthetic' ? '' : 'Your browser may ask for permission to use the camera.');
 
     const { source, redDelta, dotLimit, targetMode, game, targetId } = options;
+    // How far away the person said they are, for a session with the camera.
+    const distanceYd = source === 'synthetic' ? null : options.distanceYd;
     const opened = await startVideoSession(video, { source, synthetic: { ...TEST_PATTERN, targetId, wall: Boolean(options.wall) } });
     if (disposed) {
       if (opened.ok) opened.session.stop();
@@ -580,6 +616,7 @@ export function sessionScreen(root) {
       game,
       players,
       targetId,
+      distanceYd,
       video: opened.session,
       grabber: createFrameGrabber({ width: Math.min(FIND_WIDTH, video.videoWidth || FIND_WIDTH) }),
       corners: null,
@@ -606,7 +643,7 @@ export function sessionScreen(root) {
   function begin(target) {
     if (!finding) return;
     window.clearTimeout(finding.timer);
-    const { source, settings, video: videoSession, game: chosenGame, players: chosenPlayers, targetId } = finding;
+    const { source, settings, video: videoSession, game: chosenGame, players: chosenPlayers, targetId, distanceYd } = finding;
     const { redDelta, dotLimit } = settings;
     finding = null;
     setPhase('counting');
@@ -662,6 +699,8 @@ export function sessionScreen(root) {
       // Two players: their names and how they take turns, and whose turn it is (games/match.js). Null with one.
       players,
       match,
+      // How far the person shooting said they were from the target, in yards (sessions/distance.js). Null for the test pattern.
+      distanceYd,
       // How big the sheet printed, from the length the bar is taken to be (calibration/printScale.js).
       printScale: scored ? loadPrintScale() : 1,
       // Whether that is the usual print size the app assumes, or one chosen on the print screen.
@@ -1122,6 +1161,8 @@ export function sessionScreen(root) {
       simulated: session.source === 'synthetic',
       scored: session.scored,
       targetId: session.calibration?.targetId ?? null,
+      // As chosen before the session. The app does not measure it.
+      ...(session.distanceYd ? { distanceYd: session.distanceYd } : {}),
       ...(session.scored ? { printScale: session.printScale, printScaleBy: session.printScaleBy, calibratedBy: session.calibratedBy, game: session.game } : {}),
       // Two players: their names and how they took turns. Each hit says whose it was (`player`).
       ...(session.players ? { players: matchSetup(session.players) } : {}),

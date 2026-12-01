@@ -2265,3 +2265,17 @@ details.card[open] > summary {
   stroke: var(--hit);
   stroke-width: 1.8;
 }
+
+/* Something that has to be chosen before a session can start, said under the field when Start is pressed without it. */
+.field-need {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--hit);
+  font-weight: 600;
+}
+
+.field-need .icon {
+  flex: none;
+}

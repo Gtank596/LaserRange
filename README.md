@@ -1192,6 +1192,33 @@ src/
 Tests live next to the code they cover as `*.test.js`. Logic that can be pure (statistics, scoring, error
 classification, pixel analysis) is kept free of DOM access so it can be tested in Node.
 
+## Distance
+
+How far the person shooting is from the target, in yards. Added Nov 30 at Gabriel's asking: distance matters
+in shooting practice, and a session at 3 yards is not the same feat as one at 10.
+
+- **Chosen on the session screen,** in a Distance card between Game and Players: a list of every yard from 1
+  to 15, then 20, 25, 30, 40 and 50.
+- **Required, and remembered.** A session with the camera will not start until a distance has been chosen:
+  pressing Start (either button) without one shows "Choose how far away you are, then start." under the list
+  and brings it into view. Once chosen it is kept on the device, so it only needs changing when the person
+  moves. The test pattern needs none and saves none.
+- **Saved with the session** as `distanceYd`, and shown in its Details, on its row in History, and in the
+  export.
+- **Part of what a session was.** Bests and progress are kept for a game on a target *at a distance*: "Best so
+  far at 7 yd" under the game picker is the best at the distance now chosen, a new best is judged against
+  sessions at the same distance only, and History's Progress list has an entry for each distance ("Rings ·
+  Bullseye · 7 yd"). History's search has a Distance filter, and words such as "7 yd" are found.
+- **Sessions saved before this** have no distance. They keep their own bests and their own Progress entry,
+  with no distance in the name, and the Distance filter offers "No distance" for them.
+- **The app does not measure it and cannot.** The phone watches the target from wherever it is propped, which
+  says nothing about where the person stands. It is what was chosen, saved as chosen; nothing in detection or
+  scoring uses it. With two players there is one distance for both.
+- The list is `src/sessions/distance.js`.
+- **Not verified:** on the phone. Checked in a desktop browser: Start held back until a distance was chosen,
+  the choice remembered, the best line following the distance, and History's rows, Progress list, bests and
+  filter with made-up sessions at 3 and 7 yards and with none.
+
 ## Scoring definitions (open to change)
 
 - **Shot, hit, miss** (the app's words since Nov 30). A **shot** is a flash the app saw on the sheet and

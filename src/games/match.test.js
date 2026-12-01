@@ -229,7 +229,7 @@ describe('personal bests', () => {
   const worse = at('2026-11-21T10:00:00.000Z', session(T, BULLSEYE, ringHits([5, 6, 7, 5, 6, 7])));
 
   it('are the highest share of the points, from at least five hits', () => {
-    expect(performances(good)).toMatchObject([{ key: 'lr-10|bullseye', kind: 'share', value: 90, hits: 5, by: null }]);
+    expect(performances(good)).toMatchObject([{ key: 'lr-10|bullseye|', kind: 'share', value: 90, hits: 5, by: null }]);
     expect(performances(session(T, BULLSEYE, ringHits([10, 10, 10, 10])))).toEqual([]); // four hits
     expect(bestFor([worse, good], 'lr-10', 'bullseye')).toMatchObject({ value: 90, sessionId: good.id });
     expect(bestFor([worse, good], 'lr-10', 'ring')).toBeNull();
@@ -247,7 +247,7 @@ describe('personal bests', () => {
     const calls = ['301', '241', '184', '130', '79', '19'];
     const finished = session(darts, GAME, six.map((place, i) => ({ targetX: place.x, targetY: place.y, call: calls[i] })));
     const unfinished = session(darts, GAME, finished.hits.slice(0, 5));
-    expect(performances(finished)).toMatchObject([{ key: 'darts|countdown', kind: 'finish', value: 6 }]);
+    expect(performances(finished)).toMatchObject([{ key: 'darts|countdown|', kind: 'finish', value: 6 }]);
     expect(performances(unfinished)).toEqual([]);
     expect(describePerformance(performances(finished)[0])).toBe('finished in 6 shots');
   });
@@ -258,7 +258,7 @@ describe('personal bests', () => {
     const calls = ['dot-1', 'dot-2', 'dot-3', 'dot-4', 'dot-5', 'dot-1'];
     const hits = calls.map((call, i) => ({ tMs: i * 2000, targetX: spots[call][0] / 100, targetY: spots[call][1] / 100, call }));
     const quick = session(dots, { id: 'call' }, hits);
-    expect(performances(quick)).toMatchObject([{ key: 'dots|call', kind: 'callTime', value: 2000 }]);
+    expect(performances(quick)).toMatchObject([{ key: 'dots|call|', kind: 'callTime', value: 2000 }]);
     expect(performances(session(dots, { id: 'call' }, hits.slice(0, 4)))).toEqual([]);
     expect(describePerformance(performances(quick)[0])).toBe('2.0 s a call');
   });
@@ -292,5 +292,29 @@ describe('personal bests', () => {
   it('leave a miss off the sheet out of nothing: it is a hit that scored 0', () => {
     const misses = session(T, BULLSEYE, [...ringHits([10, 10, 10, 10]), { targetX: OFF.x, targetY: OFF.y }]);
     expect(performances(misses)).toMatchObject([{ value: 80, hits: 5 }]);
+  });
+});
+
+describe('personal bests at a distance', () => {
+  const ringHits = (rings) => rings.map((ring) => ({ targetX: onRing(ring).x, targetY: 0 }));
+  const at = (id, yards, rings) => ({ ...session(T, BULLSEYE, ringHits(rings), null, yards ? { distanceYd: yards } : {}), id, startedAt: `2026-11-${id}T10:00:00.000Z` });
+  const near = at('20', 3, [10, 10, 10, 10, 10]);
+  const far = at('21', 10, [7, 7, 7, 7, 7]);
+  const farBetter = at('22', 10, [8, 8, 8, 8, 8]);
+  const undated = at('19', null, [9, 9, 9, 9, 9]);
+
+  it('are kept for each distance', () => {
+    const all = [near, far, farBetter, undated];
+    expect(bestFor(all, 'lr-10', 'bullseye', 3)).toMatchObject({ sessionId: '20', value: 100, distanceYd: 3 });
+    expect(bestFor(all, 'lr-10', 'bullseye', 10)).toMatchObject({ sessionId: '22', value: 80, distanceYd: 10 });
+    expect(bestFor(all, 'lr-10', 'bullseye', null)).toMatchObject({ sessionId: '19', distanceYd: null });
+    expect(bestFor(all, 'lr-10', 'bullseye', 7)).toBeNull();
+  });
+
+  it('are set against the same distance only', () => {
+    // 80% at 10 yards is a new best there, though 100% has been shot from 3.
+    expect(newBests(farBetter, [near, far])).toMatchObject([{ performance: { value: 80 }, previous: { value: 70 } }]);
+    // The first session at a distance is the first on record there.
+    expect(newBests(far, [near])).toMatchObject([{ performance: { value: 70 }, previous: null }]);
   });
 });

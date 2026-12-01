@@ -6,6 +6,7 @@ import { getTarget, loadTargetId } from '../calibration/targets.js';
 import { carryOverGame, loadGame } from '../games/games.js';
 import { EVERYDAY_DETECTION } from './detectionOptions.js';
 import { loadPlayers } from '../games/match.js';
+import { loadDistance } from '../sessions/distance.js';
 
 // The target chosen last time, and the game that target was last played with.
 const startTarget = getTarget(loadTargetId());
@@ -37,8 +38,10 @@ export const appState = {
    * again whenever the target changes.
    * targetId: which printed target the session looks for.
    * players: one player or two, and how two take turns (games/match.js).
+   * distanceYd: how far the person shooting is from the target, in yards, or null until it has been chosen
+   * (sessions/distance.js). Remembered on the device.
    * These three are also remembered on the device (games/games.js, calibration/targets.js, games/match.js).
    * @type {{ source: 'environment' | 'synthetic', wall: boolean, redDelta: number, dotLimit: 'normal' | 'large', targetMode: 'auto' | 'saved' | 'none', game: { id: string, ring?: number }, targetId: string, players: ReturnType<typeof loadPlayers> }}
    */
-  sessionOptions: { ...EVERYDAY_DETECTION, game: loadGame(undefined, startTarget), targetId: startTarget.id, players: loadPlayers() },
+  sessionOptions: { ...EVERYDAY_DETECTION, game: loadGame(undefined, startTarget), targetId: startTarget.id, players: loadPlayers(), distanceYd: loadDistance() },
 };
