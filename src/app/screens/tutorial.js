@@ -104,7 +104,7 @@ export const TUTORIAL_STEPS = [
     body: () => `
       <p>Stand the phone where its back camera sees the whole sheet and nothing will knock it: a tripod, a shelf, a stack of books.</p>
       <p>It watches from there. You stand wherever you like.</p>
-      <p>Keep the app open while you shoot. Locking the phone ends the session. The first time, the phone asks to use the camera: choose Allow.</p>`,
+      <p>Keep the app open while you shoot. Locking the phone ends the session. The first time the phone asks to use the camera, choose Allow.</p>`,
   },
   {
     id: 'choose',
