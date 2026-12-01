@@ -102,11 +102,12 @@ export function goalShape(target, game) {
 /**
  * What Called shot can call on a target: every ring of the ring target, or the
  * spots a zone target lists for it.
- * @returns {{ id: string, name: string, ring: number | null, shape: object | null }[]}
+ * @returns {{ id: string, name: string, ring: number | null, shape: object | null, weight: number }[]}
  */
 export function callables(target = TEN_RING_TARGET) {
-  if (target.kind === 'zones') return (target.calls ?? []).map((call) => ({ id: call.id, name: call.name, ring: null, shape: call.shape }));
-  return Array.from({ length: target.ringCount }, (_, i) => ({ id: `ring-${i + 1}`, name: `Ring ${i + 1}`, ring: i + 1, shape: null }));
+  // weight: how likely a spot is to be called, against the others. 1 unless the target says otherwise.
+  if (target.kind === 'zones') return (target.calls ?? []).map((call) => ({ id: call.id, name: call.name, ring: null, shape: call.shape, weight: call.weight ?? 1 }));
+  return Array.from({ length: target.ringCount }, (_, i) => ({ id: `ring-${i + 1}`, name: `Ring ${i + 1}`, ring: i + 1, shape: null, weight: 1 }));
 }
 
 /**
@@ -119,7 +120,14 @@ export function pickCall(target, previousId = null, random = Math.random) {
   const all = callables(target);
   const choices = all.length > 1 ? all.filter((call) => call.id !== previousId) : all;
   if (choices.length === 0) return null;
-  return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
+  // Each choice has a share of the line from 0 to 1 as long as its weight, and `random` picks a point on it.
+  const total = choices.reduce((sum, call) => sum + call.weight, 0);
+  let at = random() * total;
+  for (const call of choices) {
+    at -= call.weight;
+    if (at < 0) return call;
+  }
+  return choices[choices.length - 1];
 }
 
 /** The ring Ring hunt starts on: the middle one. */

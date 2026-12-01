@@ -4,7 +4,7 @@ import { createTargetLock } from '../calibration/targetLock.js';
 import { finderOptions, frameAspect, frameShapes, getTarget, identifyTarget, loadTargetId, MARK_MM, nearestShape, printableTargetSvg, saveTargetId, sheetSizeMm, TARGETS } from '../calibration/targets.js';
 import { chooseView, fromView, toView, viewParams, WHOLE_VIEW } from '../calibration/view.js';
 import { DEFAULT_DETECTION_PARAMS } from '../detection/params.js';
-import { describeJudged, gameLabel, gameRules, judgeHit, scoreGame, cleanGame } from '../games/games.js';
+import { callables, describeJudged, gameLabel, gameRules, judgeHit, pickCall, scoreGame, cleanGame } from '../games/games.js';
 import { summarizeSession } from '../sessions/metrics.js';
 import { shapeBounds, shapeContains, smoothClosed } from './shapes.js';
 import { zoneAt } from './zones.js';
@@ -448,6 +448,47 @@ describe('the dartboard', () => {
     expect(judgeHit(hit(1, 25), darts, CALL, 'n20')).toMatchObject({ zone: 'wrong', points: 0 });
     expect(judgeHit(hit(0, 3), darts, CALL, 'bull')).toMatchObject({ zone: 'called', points: 10 });
     expect(judgeHit(hit(0, 3), darts, CALL, 'n20')).toMatchObject({ zone: 'wrong', points: 0 });
+  });
+
+  it('can be called a double or a treble, and then only that ring of the number counts', () => {
+    const CALL = { id: 'call' };
+    const hit = (place, r) => ({ x: at(place, r)[0] / darts.unitMm, y: at(place, r)[1] / darts.unitMm });
+    // 41 mm out is the treble ring, 66 the double ring, 25 and 55 plain parts of the slice.
+    expect(judgeHit(hit(0, 41), darts, CALL, 't20')).toMatchObject({ zone: 'called', zoneName: 'Treble 20', points: 10 });
+    expect(judgeHit(hit(0, 25), darts, CALL, 't20')).toMatchObject({ zone: 'wrong', points: 0 }); // the same number, not its treble
+    expect(judgeHit(hit(0, 66), darts, CALL, 't20')).toMatchObject({ zone: 'wrong', points: 0 }); // its double
+    expect(judgeHit(hit(1, 41), darts, CALL, 't20')).toMatchObject({ zone: 'wrong', points: 0 }); // the treble next door
+    expect(judgeHit(hit(0, 66), darts, CALL, 'd20')).toMatchObject({ zone: 'called', zoneName: 'Double 20', points: 10 });
+    expect(judgeHit(hit(0, 55), darts, CALL, 'd20')).toMatchObject({ zone: 'wrong', points: 0 });
+    expect(judgeHit(hit(7, 66), darts, CALL, 'd15')).toMatchObject({ zone: 'called', zoneName: 'Double 15' });
+    // A plain number still takes any part of its slice, its double and treble included.
+    expect(judgeHit(hit(0, 66), darts, CALL, 'n20')).toMatchObject({ zone: 'called' });
+  });
+
+  it('calls numbers, doubles, trebles and the bull: 61 things in all', () => {
+    const calls = callables(darts);
+    expect(calls).toHaveLength(61);
+    const kinds = (prefix) => calls.filter((call) => call.name.startsWith(prefix));
+    expect(kinds('Number')).toHaveLength(20);
+    expect(kinds('Double')).toHaveLength(20);
+    expect(kinds('Treble')).toHaveLength(20);
+    expect(calls.find((call) => call.id === 'bull')).toMatchObject({ name: 'Bull', weight: 2 });
+    expect(new Set(calls.map((call) => call.id)).size).toBe(61);
+  });
+
+  it('calls a number or the bull twice as often as any one double or treble', () => {
+    // A fixed, even spread of 4100 picks stands in for chance.
+    const counts = { Number: 0, Double: 0, Treble: 0, Bull: 0 };
+    const picks = 4100;
+    for (let i = 0; i < picks; i++) counts[pickCall(darts, null, () => (i + 0.5) / picks).name.split(' ')[0]] += 1;
+    // Weights: 20 numbers at 2, 20 doubles and 20 trebles at 1, the bull at 2: 82 in all.
+    expect(counts).toEqual({ Number: 2000, Double: 1000, Treble: 1000, Bull: 100 });
+  });
+
+  it('never calls the same thing twice running, whatever its weight', () => {
+    for (const fraction of [0, 0.3, 0.6, 0.999]) expect(pickCall(darts, 'n20', () => fraction).id).not.toBe('n20');
+    expect(pickCall(darts, null, () => 0).id).toBe('n20');
+    expect(pickCall(darts, null, () => 0.999999).id).toBe('bull');
   });
 });
 

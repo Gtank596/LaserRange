@@ -275,11 +275,17 @@ const DARTS = {
   texts: DART_NUMBERS.map((n, i) => ({ text: String(n), x: 76 * Math.sin((i * 18 * Math.PI) / 180), y: -76 * Math.cos((i * 18 * Math.PI) / 180) })),
   // 301, the game of its own (see games/games.js).
   games: ['countdown'],
-  callsSummary: 'any number, 1 to 20, or the bull',
-  // What Called shot can call: a number (any part of its slice) or the bull.
+  callsSummary: 'a number, its double or its treble, or the bull',
+  // What Called shot can call, as on a real board: a number (any part of its slice counts), its double
+  // (only the outer ring), its treble (only the inner ring), or the bull (either part of it).
+  // A double or a treble is a band 7 mm wide, far harder than a whole slice. So that a game is not mostly
+  // those, a number or the bull is twice as likely to be called as any one double or treble: about half
+  // the calls are numbers, a quarter doubles and a quarter trebles.
   calls: [
-    ...DART_NUMBERS.map((n, i) => ({ id: `n${n}`, name: `Number ${n}`, shape: slice(i, DART.outerBull, DART.doubleOut) })),
-    { id: 'bull', name: 'Bull', shape: { type: 'circle', cx: 0, cy: 0, r: DART.outerBull } },
+    ...DART_NUMBERS.map((n, i) => ({ id: `n${n}`, name: `Number ${n}`, weight: 2, shape: slice(i, DART.outerBull, DART.doubleOut) })),
+    ...DART_NUMBERS.map((n, i) => ({ id: `d${n}`, name: `Double ${n}`, shape: slice(i, DART.doubleIn, DART.doubleOut) })),
+    ...DART_NUMBERS.map((n, i) => ({ id: `t${n}`, name: `Treble ${n}`, shape: slice(i, DART.trebleIn, DART.trebleOut) })),
+    { id: 'bull', name: 'Bull', weight: 2, shape: { type: 'circle', cx: 0, cy: 0, r: DART.outerBull } },
   ],
   decor: [],
 };

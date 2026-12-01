@@ -803,7 +803,13 @@ so every target can be found and lined up the same way; what differs is the fram
   Three ducks on the top one, four bottles on the middle one with a star hanging between them, and on the
   bottom one six cans stacked three, two, one, with a can standing alone either side. The shelves, the string
   and the cans' rims are drawn only.
-- **Called shot on Darts** calls a number or the bull, and any part of the called number's slice counts. On
+- **Called shot on Darts** calls a number, its double, its treble, or the bull. For a number, any part of its
+  slice counts; for a double only the outer ring of that number, for a treble only the inner ring; the bull
+  is either part of it. Doubles and trebles were added on Nov 30 at Gabriel's asking: until then it called
+  only numbers and the bull, which was a choice made to keep the calls easy to hit, not a limit. A double or
+  a treble is a band 7 mm wide, so a number or the bull is called twice as often as any one of them: about
+  half the calls are numbers, a quarter doubles, a quarter trebles. **Not tried on the phone**: whether the
+  app places a dot well enough to tell a 7 mm ring from the slice beside it has not been checked. On
   Carnival it calls a duck, a bottle, the star, the can on top of the stack, or one of the two cans standing
   alone. On Silhouette it calls the X or one of the rings, and only the ring itself counts, not what is
   inside it. Octagon has no Called shot.

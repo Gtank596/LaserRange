@@ -1629,10 +1629,13 @@ details.card[open] > summary {
 }
 
 /* The called spot on a zone target: a bright edge that breathes. */
+/* The spot being called. Near-white, not the app's teal: some targets draw their own pieces in that teal
+   (the dartboard's doubles and trebles, the carnival's star), and a called one has to stand out from them. */
 .target__call {
-  fill: rgba(99, 212, 175, 0.35);
-  stroke: var(--accent);
-  stroke-width: 2.6;
+  fill: rgba(245, 248, 250, 0.5);
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linejoin: round;
   animation: call-breathe 1.2s ease-in-out infinite alternate;
 }
 
