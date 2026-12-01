@@ -200,7 +200,7 @@ describe('how a player is doing, in one number', () => {
     expect(playerHeadline({ hits: 4, score: 31, onGoal: null, left: null, finished: null }, BULLSEYE)).toEqual({ value: '31', unit: 'points' });
     expect(playerHeadline({ hits: 4, score: 1, onGoal: null }, BULLSEYE)).toEqual({ value: '1', unit: 'point' });
     expect(playerHeadline({ hits: 4, score: 180, left: 121, finished: false }, { id: 'countdown' })).toEqual({ value: '121', unit: 'left' });
-    expect(playerHeadline({ hits: 9, score: 301, left: 0, finished: true }, { id: 'countdown' })).toEqual({ value: '9', unit: 'hits to finish' });
+    expect(playerHeadline({ hits: 9, score: 301, left: 0, finished: true }, { id: 'countdown' })).toEqual({ value: '9', unit: 'shots to finish' });
     expect(playerHeadline({ hits: 9, score: 40, onGoal: 7, left: 9, finished: false }, { id: 'clear' })).toEqual({ value: '7', unit: 'down' });
     expect(playerHeadline({ hits: 9, score: 40, onGoal: 4 }, { id: 'call' })).toEqual({ value: '4', unit: 'calls hit' });
   });
@@ -208,8 +208,8 @@ describe('how a player is doing, in one number', () => {
   it('comes with the rules of the match in a sentence', () => {
     expect(hasEnd({ id: 'clear' })).toBe(true);
     expect(hasEnd(BULLSEYE)).toBe(false);
-    expect(matchRules({ turn: 5, hitsEach: 15 }, BULLSEYE)).toBe('Each player has 15 hits, 5 at a time. The higher score wins.');
-    expect(matchRules({ turn: 'all', hitsEach: 10 }, BULLSEYE)).toBe('Each player has 10 hits, all in one go. The higher score wins.');
+    expect(matchRules({ turn: 5, hitsEach: 15 }, BULLSEYE)).toBe('Each player has 15 shots, 5 at a time. The higher score wins.');
+    expect(matchRules({ turn: 'all', hitsEach: 10 }, BULLSEYE)).toBe('Each player has 10 shots, all in one go. The higher score wins.');
     expect(matchRules({ turn: 3, hitsEach: 15 }, { id: 'countdown' })).toContain('counts down their own 301');
   });
 });
@@ -249,7 +249,7 @@ describe('personal bests', () => {
     const unfinished = session(darts, GAME, finished.hits.slice(0, 5));
     expect(performances(finished)).toMatchObject([{ key: 'darts|countdown', kind: 'finish', value: 6 }]);
     expect(performances(unfinished)).toEqual([]);
-    expect(describePerformance(performances(finished)[0])).toBe('finished in 6 hits');
+    expect(describePerformance(performances(finished)[0])).toBe('finished in 6 shots');
   });
 
   it('are the shortest time a call in Called shot, from at least five calls hit', () => {
@@ -277,7 +277,7 @@ describe('personal bests', () => {
     expect(newBests(worse, [good])).toEqual([]);
     expect(newBests(good, [])).toMatchObject([{ performance: { value: 90 }, previous: null }]); // the first on record
     expect(newBests(good, [good, worse])).toHaveLength(1); // the session itself among the saved ones does not count against it
-    expect(describePerformance(performances(good)[0])).toBe('90% of the points, over 5 hits');
+    expect(describePerformance(performances(good)[0])).toBe('90% of the points, over 5 shots');
   });
 
   it('count each player of a match by themselves, and remember whose it was', () => {

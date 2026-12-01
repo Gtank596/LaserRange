@@ -2095,12 +2095,12 @@ details.card[open] > summary {
 }
 
 .denied__label::after {
-  content: " · show the hits";
+  content: " · show the shots";
   color: var(--accent);
 }
 
 .denied[open] .denied__label::after {
-  content: " · hide the hits";
+  content: " · hide the shots";
 }
 
 .denied .fine-print {
@@ -2247,4 +2247,18 @@ details.card[open] > summary {
 .tag--best .icon {
   width: 12px;
   height: 12px;
+}
+
+/* Under a headline number: the misses under the hits. */
+.stat__note {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A miss on the hit map: an open ring where a hit is a disc. */
+.target__miss {
+  fill: none;
+  stroke: var(--hit);
+  stroke-width: 1.8;
 }

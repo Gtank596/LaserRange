@@ -85,11 +85,11 @@ const TEST_PATTERN = { flashEveryMs: 1200, flashMs: 50, flashIntensity: 1 };
 // What the detector is doing, in words. Shape (the icon) and text carry the
 // state; colour only adds to it.
 const SCENE = {
-  ok: { ok: true, text: 'Watching for hits' },
+  ok: { ok: true, text: 'Watching for shots' },
   warming: { ok: false, text: 'Starting: nothing is counted for 2 seconds' },
   paused: { ok: false, text: 'Paused: nothing is being counted' },
   motion: { ok: false, text: 'Movement in view: not counting' },
-  large: { ok: false, text: 'Something lit is too big to be a hit' },
+  large: { ok: false, text: 'Something lit is too big to be a shot' },
   unstable: { ok: false, text: 'The picture changed: settling' },
   adapting: { ok: false, text: 'The picture changed: settling' },
   faint: { ok: false, text: 'Saw a flash too faint to count' },
@@ -153,7 +153,7 @@ export function sessionScreen(root) {
       <div class="stack" id="s-live" hidden>
         <div class="stack" id="s-counting">
         <section class="stats" aria-label="Session so far">
-          <div class="stat" id="s-hits-tile"><span class="stat__value" id="s-hits">0</span><span class="stat__label">Hits</span></div>
+          <div class="stat" id="s-hits-tile"><span class="stat__value" id="s-hits">0</span><span class="stat__label" id="s-hits-label">Hits</span><span class="stat__note" id="s-misses" hidden></span></div>
           <div class="stat"><span class="stat__value" id="s-score">–</span><span class="stat__label" id="s-score-label">Score</span></div>
           <div class="stat"><span class="stat__value" id="s-time">0:00</span><span class="stat__label">Time</span></div>
         </section>
@@ -167,7 +167,7 @@ export function sessionScreen(root) {
         </div>
         <p class="goal-line" id="s-goal" hidden></p>
         <p class="scene" id="s-scene"></p>
-        <p class="last-hit" id="s-last" aria-live="polite">No hits yet.</p>
+        <p class="last-hit" id="s-last" aria-live="polite">No shots yet.</p>
         </div>
         <section class="card" aria-labelledby="s-view-title">
           <div class="card__head">
@@ -192,7 +192,7 @@ export function sessionScreen(root) {
             <button class="btn btn--secondary" id="s-find-skip" type="button">Count only</button>
           </div>
           <button class="btn btn--secondary btn--block" id="s-find-saved" type="button" hidden>Use the corners placed by hand</button>
-          <p class="fine-print">“Count only” counts every hit but cannot say which ring it landed on. If the app keeps missing the target, you can <a href="#/calibrate">place its corners by hand</a>.</p>
+          <p class="fine-print">“Count only” counts every shot but cannot say where on the target it landed. If the app keeps missing the target, you can <a href="#/calibrate">place its corners by hand</a>.</p>
         </div>
         <button class="btn btn--secondary btn--block" id="s-find-cancel" type="button" hidden>Cancel</button>
       </div>
@@ -330,9 +330,9 @@ export function sessionScreen(root) {
 
   /** How a match will be decided, as the players are set now, for the line under the Players card's settings. */
   function playersRules() {
-    if (options.targetMode === 'none') return 'Two players need the target. Target is set to “No target: count only” in Dev settings, so hits will only be counted.';
+    if (options.targetMode === 'none') return 'Two players need the target. Target is set to “No target: count only” in Dev settings, so shots will only be counted.';
     const game = cleanGame(options.game, getTarget(options.targetId));
-    return `${matchRules(options.players, game)} A turn counts the hits the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`;
+    return `${matchRules(options.players, game)} A turn counts the shots the app sees. A shot that misses the sheet altogether cannot be counted, so the session screen has a Pass button to hand over by hand.`;
   }
 
   /** The Players card: one player or two, and for two, their names and how they take turns. */
@@ -351,8 +351,8 @@ export function sessionScreen(root) {
       <div class="controls">
         <div class="field"><label for="s-name-0">Goes first</label><input id="s-name-0" data-name="0" type="text" maxlength="14" autocomplete="off" value="${players.names[0]}" /></div>
         <div class="field"><label for="s-name-1">Goes second</label><input id="s-name-1" data-name="1" type="text" maxlength="14" autocomplete="off" value="${players.names[1]}" /></div>
-        <div class="field"><label for="s-turn">A turn is</label><select id="s-turn">${TURN_CHOICES.map((turn) => option(turn, turn === 'all' ? 'The whole go' : `${turn} hits`, players.turn)).join('')}</select></div>
-        ${hasEnd(game) ? '' : `<div class="field"><label for="s-each">Hits each</label><select id="s-each">${HITS_EACH_CHOICES.map((count) => option(count, `${count} hits`, players.hitsEach)).join('')}</select></div>`}
+        <div class="field"><label for="s-turn">A turn is</label><select id="s-turn">${TURN_CHOICES.map((turn) => option(turn, turn === 'all' ? 'The whole go' : `${turn} shots`, players.turn)).join('')}</select></div>
+        ${hasEnd(game) ? '' : `<div class="field"><label for="s-each">Shots each</label><select id="s-each">${HITS_EACH_CHOICES.map((count) => option(count, `${count} shots`, players.hitsEach)).join('')}</select></div>`}
       </div>
       <label class="toggle"><input type="checkbox" id="s-turn-voice"${players.voice ? ' checked' : ''} /><span>Say whose turn it is out loud</span></label>
       <p class="fine-print" id="s-players-rules">${playersRules()}</p>`;
@@ -401,14 +401,14 @@ export function sessionScreen(root) {
     const item = $('#s-cal');
     item.className = '';
     if (options.targetMode === 'none') {
-      item.innerHTML = `${icons.circle}<span>No target: hits are counted, not scored <small>Chosen in <a href="#/dev">Dev settings</a>.</small></span>`;
+      item.innerHTML = `${icons.circle}<span>No target: shots are counted, not scored <small>Chosen in <a href="#/dev">Dev settings</a>.</small></span>`;
     } else if (options.targetMode === 'saved') {
       item.innerHTML =
         placed && placed.source === options.source
           ? `${icons.circle}<span>Using the corners placed by hand <small>Saved ${new Date(placed.savedAt).toLocaleString()}. If the phone or the target has moved since, <a href="#/calibrate">place them again</a>, or set Target back to “Find it automatically” in <a href="#/dev">Dev settings</a>.</small></span>`
           : `${icons.circle}<span>No corners have been placed by hand${placed ? ' for this source' : ''} <small><a href="#/calibrate">Place them</a>, or set Target back to “Find it automatically” in <a href="#/dev">Dev settings</a>.</small></span>`;
     } else {
-      item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. Other sheets can stay on the wall beside it: the app picks out the one chosen above by the marks in its corners. If it cannot find it, you can still count hits without scores.</small></span>`;
+      item.innerHTML = `${icons.circle}<span>Put the whole printed target in the picture <small>When you start, the app finds the target by its black border and lines itself up. Other sheets can stay on the wall beside it: the app picks out the one chosen above by the marks in its corners. If it cannot find it, you can still count shots without scores.</small></span>`;
     }
     // Nothing is said when a session will run as usual. Only a setup changed in Dev settings is worth a line here.
     const unusual = unusualDetection(options);
@@ -626,11 +626,11 @@ export function sessionScreen(root) {
     $('#s-target-tag').hidden = source !== 'synthetic';
     $('#s-game-tag').hidden = !game || game.id === 'bullseye';
     $('#s-game-tag').textContent = game ? gameLabel(game, mapper.target) : '';
-    $('#s-legend').innerHTML = targetLegend({ goalLabel: game ? goalMarkLabel(game, mapper.target) : null });
+    $('#s-legend').innerHTML = targetLegend({ goalLabel: game ? goalMarkLabel(game, mapper.target) : null, misses: true });
     $('#s-goal').hidden = !(game && !match && ['ring', 'call', 'clear'].includes(game.id));
     $('#s-call').hidden = !tracking;
     $('#s-hits').textContent = '0';
-    $('#s-last').textContent = 'No hits yet.';
+    $('#s-last').textContent = 'No shots yet.';
 
     const grabber = createFrameGrabber({ width: WORKING_WIDTH });
     let pipeline = null;
@@ -820,8 +820,8 @@ export function sessionScreen(root) {
    */
   function showRunning() {
     const notes = [];
-    if (live.source === 'synthetic') notes.push('Simulated session: the hits are drawn by the test pattern.');
-    if (!live.scored) notes.push('No target in use: hits are counted, not scored.');
+    if (live.source === 'synthetic') notes.push('Simulated session: the shots are drawn by the test pattern.');
+    if (!live.scored) notes.push('No target in use: shots are counted, not scored.');
     else if (live.calibratedBy === 'saved') notes.push('Using the corners placed by hand.');
     if (live.cameraStalled) notes.push('The picture of the target is off: on this phone the camera only keeps going while it is shown.');
     if (notes.length) setStatus('info', notes[0], notes.slice(1).join(' '));
@@ -982,7 +982,11 @@ export function sessionScreen(root) {
       if (!live.paused) showRunning();
     }
     const summary = summarizeSession(draftRecord());
-    $('#s-hits').textContent = String(summary.hits);
+    // With a target, a hit is a shot on its design, and the misses are counted under it. Without one, every shot is a shot.
+    $('#s-hits').textContent = String(summary.scored ? summary.onTarget : summary.hits);
+    $('#s-hits-label').textContent = summary.scored ? 'Hits' : 'Shots';
+    $('#s-misses').hidden = !summary.misses;
+    $('#s-misses').textContent = summary.misses ? `${summary.misses} miss${summary.misses === 1 ? '' : 'es'}` : '';
     if (live.match) {
       // Two players: the middle tile counts the turn down, and the scoreboard carries the scores.
       const left = turnLeft(live.match, live.players, live.game);
@@ -991,11 +995,11 @@ export function sessionScreen(root) {
         .map((part, i) => {
           const headline = playerHeadline(part, summary.game);
           const now = i === live.match.now && !live.match.over;
-          return `<div class="match__player${now ? ' is-now' : ''}"><span class="match__name">${now ? icons.play : ''}${part.name}</span><strong class="match__value">${headline.value}</strong><small>${headline.unit} · ${part.hits} hit${part.hits === 1 ? '' : 's'}</small></div>`;
+          return `<div class="match__player${now ? ' is-now' : ''}"><span class="match__name">${now ? icons.play : ''}${part.name}</span><strong class="match__value">${headline.value}</strong><small>${headline.unit} · ${part.hits} shot${part.hits === 1 ? '' : 's'}</small></div>`;
         })
         .join('');
       const name = live.players.names[live.match.now];
-      $('#s-match-turn').textContent = live.match.over ? 'The match is over' : left === null ? `${name} is up, for the whole go` : `${name} is up: ${left} hit${left === 1 ? '' : 's'} left this turn`;
+      $('#s-match-turn').textContent = live.match.over ? 'The match is over' : left === null ? `${name} is up, for the whole go` : `${name} is up: ${left} shot${left === 1 ? '' : 's'} left this turn`;
       const other = 1 - live.match.now;
       const passButton = $('#s-pass');
       passButton.hidden = live.match.over || !canShoot(live.match, live.players, live.game, other);
@@ -1019,7 +1023,7 @@ export function sessionScreen(root) {
         ? describeJudged(judgeHit({ x: last.targetX, y: last.targetY }, live.mapper.target, live.game, last.call), live.game, live.mapper.target)
         : 'counted';
       const who = live.match ? ` (${live.players.names[last.player === 1 ? 1 : 0]})` : '';
-      $('#s-last').textContent = `Hit ${live.hits.length}${who}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
+      $('#s-last').textContent = `Shot ${live.hits.length}${who}: ${where} at ${formatClock(last.tMs)} · ${confidenceWord(last.confidence)} signal`;
     }
     if (summary.game?.id === 'ring') {
       $('#s-goal').innerHTML = `${icons.target}<span>${summary.goalName}: <strong>${summary.onGoal}</strong> of ${summary.hits}</span>`;
@@ -1044,7 +1048,7 @@ export function sessionScreen(root) {
         // On a zone target, the ring Ring hunt is set to.
         goalShape,
         downShapes,
-        label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} so far${goalRing ? `, ring ${goalRing} picked out` : ''}${live.call ? `, ${live.call.name} called` : ''}`,
+        label: `Target with ${points.length} shot${points.length === 1 ? '' : 's'} so far${goalRing ? `, ring ${goalRing} picked out` : ''}${live.call ? `, ${live.call.name} called` : ''}`,
       });
     }
     drawOverlay();
@@ -1149,7 +1153,7 @@ export function sessionScreen(root) {
             ? 'The game was finished, so the session ended by itself. '
             : '';
     if (record.hits.length === 0) {
-      if (reason !== 'unmount') showResults('info', 'Session ended.', `${why}No hits were detected, so nothing was saved.`, { saved: false });
+      if (reason !== 'unmount') showResults('info', 'Session ended.', `${why}No shots were seen, so nothing was saved.`, { saved: false });
       return;
     }
     save(record, why, reason === 'unmount');

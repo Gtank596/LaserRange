@@ -23,10 +23,10 @@ import { MIN_TREND_POINTS, TREND_LIMIT } from './trends.js';
 
 /** What each measure is called, its unit, which way is better, and a line saying what it is. */
 const MEASURES = Object.freeze({
-  share: { key: 'share', title: 'Points', unit: '%', fixedMax: 100, lowerIsBetter: false, caption: 'Share of the points on offer, in sessions of at least 5 hits.' },
-  finish: { key: 'finish', title: 'Hits to finish', unit: '', fixedMax: null, lowerIsBetter: true, caption: 'Finished games only. Fewer is better.' },
+  share: { key: 'share', title: 'Points', unit: '%', fixedMax: 100, lowerIsBetter: false, caption: 'Share of the points on offer, in sessions of at least 5 shots.' },
+  finish: { key: 'finish', title: 'Shots to finish', unit: '', fixedMax: null, lowerIsBetter: true, caption: 'Finished games only. Fewer is better.' },
   callTime: { key: 'callTime', title: 'Seconds a call', unit: ' s', fixedMax: null, lowerIsBetter: true, caption: 'Average time from one call being hit to the next, with at least 5 calls hit. Shorter is better.' },
-  group: { key: 'group', title: 'Group size', unit: ' mm', fixedMax: null, lowerIsBetter: true, caption: 'Widest distance between two hits. Smaller is tighter.' },
+  group: { key: 'group', title: 'Group size', unit: ' mm', fixedMax: null, lowerIsBetter: true, caption: 'Widest distance between two shots. Smaller is tighter.' },
 });
 
 /** The measure a game is judged on. */
@@ -119,7 +119,7 @@ export function allBests(sessions) {
  * @param {import('./metrics.js').SessionRecord} session
  */
 export function sessionTitle(session) {
-  if (!session.scored) return 'No target: hits counted';
+  if (!session.scored) return 'No target: shots counted';
   const target = getTarget(session.targetId ?? undefined);
   const game = summarizeSession(session).game;
   return `${comboLabel(target.id, game.id)}${game.id === 'ring' ? ` ${ringShort(game.ring, target)}` : ''}`;
@@ -133,7 +133,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
  */
 export function sessionResult(session) {
   const summary = summarizeSession(session);
-  if (!summary.scored) return plural(summary.hits, 'hit');
+  if (!summary.scored) return plural(summary.hits, 'shot');
   const game = summary.game;
   if (summary.players) {
     const { winner, done } = summary.match;
@@ -144,8 +144,8 @@ export function sessionResult(session) {
     });
     return `${outcome} · ${each.join(', ')}`;
   }
-  if (game.id === 'countdown') return summary.finished ? `Finished in ${plural(summary.hits, 'hit')}` : `${summary.left} left of ${COUNTDOWN_START}`;
-  if (game.id === 'clear') return summary.finished ? `Cleared in ${plural(summary.hits, 'hit')}` : `${summary.onGoal} of ${summary.onGoal + summary.left} down`;
-  if (game.id === 'call') return `${plural(summary.onGoal, 'call')} hit in ${plural(summary.hits, 'hit')}`;
+  if (game.id === 'countdown') return summary.finished ? `Finished in ${plural(summary.hits, 'shot')}` : `${summary.left} left of ${COUNTDOWN_START}`;
+  if (game.id === 'clear') return summary.finished ? `Cleared in ${plural(summary.hits, 'shot')}` : `${summary.onGoal} of ${summary.onGoal + summary.left} down`;
+  if (game.id === 'call') return `${plural(summary.onGoal, 'call')} hit in ${plural(summary.hits, 'shot')}`;
   return `${summary.score} of ${summary.maxScore} points`;
 }

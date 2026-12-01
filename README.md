@@ -1188,16 +1188,31 @@ classification, pixel analysis) is kept free of DOM access so it can be tested i
 
 ## Scoring definitions (open to change)
 
+- **Shot, hit, miss** (the app's words since Nov 30). A **shot** is a flash the app saw on the sheet and
+  counted. A **hit** is a shot that landed on the target's design: inside the rings, or on any zone of a
+  zone target, the ones that cost points included. A **miss** is a shot on the sheet that was not on the
+  design: outside the outer ring, between the ducks, beside the deer. Shots = hits + misses.
+  Before this the app called every shot a "hit", so a shot between two ducks was reported as a hit that
+  scored 0. Gabriel pointed out that it is a miss, and should be called one.
+  The headline number is now Hits, with the misses under it ("16 Hits, 4 misses"); without a target there
+  is nothing to hit or miss, and the number is Shots. On the hit map a miss is an open ring where a hit is
+  a disc. Turns, records and games count shots: "finished in 14 shots", "15 shots each, 5 at a time".
+  **What a miss is not:** a shot that missed the sheet altogether. The app never sees that, so it is not a
+  miss in the app, and not a shot either.
+  **In the saved data the old names stand:** a session's `hits` is the list of every shot, and a summary's
+  `hits` is how many shots there were; `onTarget` is the hits and `misses` the misses. Earlier sections of
+  this file, written before the change, say "hit" for every flash counted.
 - **Score**: in Bullseye, the sum of ring values, 10 at the centre down to 1 at the outer ring. In Ring hunt,
   10 for a hit on the picked ring, 5 on a ring next to it, 3 elsewhere on the target, 0 off it. A hit on a line
   gets the higher ring in both.
-- **Accuracy**: points scored / points possible for the hits that were detected, under the session's game. It
-  cannot account for shots the camera never saw.
-- **Group size**: the widest distance between any two hits, in millimetres, taken from the target's printed size.
+- **Accuracy**: points scored / points possible for the shots that were seen, under the session's game. A miss
+  counts against it, as a shot that scored 0. It cannot account for shots the camera never saw.
+- **Group size**: the widest distance between any two shots, misses included, in millimetres, taken from the
+  target's printed size.
   It is right if the sheet's bar is the length the app takes it to be: 1 7/8 in unless another was chosen on
   the print screen before the session (each scored session keeps the print scale it was run with, and whether
   that was the usual one or a chosen one).
-- **Not scored**: a session run without a calibration. Hits are counted and their place in the picture is kept;
+- **Not scored**: a session run without a target. Shots are counted and their place in the picture is kept;
   no score, accuracy or group size is given.
 - **Simulated**: a session run on the test pattern. It is saved and labeled as simulated wherever it appears.
 - **Length and hit times**: time spent watching. Pauses are left out of both, and the total time paused is

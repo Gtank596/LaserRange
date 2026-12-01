@@ -126,17 +126,17 @@ describe('a session in the list', () => {
     expect(sessionTitle(bullseye(20, [9]))).toBe('Rings · Bullseye');
     expect(sessionTitle(session(20, rings, { id: 'ring', ring: 5 }, [onRing(5)]))).toBe('Rings · Ring hunt 5');
     expect(sessionTitle(threeOhOne(20))).toBe('Darts · 301');
-    expect(sessionTitle({ scored: false, hits: [] })).toBe('No target: hits counted');
+    expect(sessionTitle({ scored: false, hits: [] })).toBe('No target: shots counted');
     // A session saved under an old name for its target is listed under the name it has now.
     expect(sessionTitle(session(20, { id: 'practical' }, { id: 'zones' }, []))).toBe('Octagon · Free aim');
   });
 
   it('says how it came out, by what its game is about', () => {
     expect(sessionResult(bullseye(20, [9, 8, 10]))).toBe('27 of 30 points');
-    expect(sessionResult(threeOhOne(20))).toBe('Finished in 6 hits');
+    expect(sessionResult(threeOhOne(20))).toBe('Finished in 6 shots');
     expect(sessionResult(session(20, darts, { id: 'countdown' }, [{ ...dart(20, 41), call: '301' }]))).toBe('241 left of 301');
-    expect(sessionResult(session(20, dots, { id: 'call' }, [{ targetX: -0.45, targetY: -0.7, call: 'dot-1', tMs: 1000 }]))).toBe('1 call hit in 1 hit');
-    expect(sessionResult({ scored: false, hits: [{}, {}] })).toBe('2 hits');
+    expect(sessionResult(session(20, dots, { id: 'call' }, [{ targetX: -0.45, targetY: -0.7, call: 'dot-1', tMs: 1000 }]))).toBe('1 call hit in 1 shot');
+    expect(sessionResult({ scored: false, hits: [{}, {}] })).toBe('2 shots');
   });
 
   it('names the winner of a match, and how each player did', () => {

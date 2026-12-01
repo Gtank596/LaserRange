@@ -165,8 +165,8 @@ export function matchStanding(setup, game, per) {
  * @returns {{ value: string, unit: string }}
  */
 export function playerHeadline(part, game) {
-  if (game.id === 'countdown') return part.finished ? { value: String(part.hits), unit: 'hits to finish' } : { value: String(part.left), unit: 'left' };
-  if (game.id === 'clear') return part.finished ? { value: String(part.hits), unit: 'hits to clear' } : { value: String(part.onGoal), unit: 'down' };
+  if (game.id === 'countdown') return part.finished ? { value: String(part.hits), unit: 'shots to finish' } : { value: String(part.left), unit: 'left' };
+  if (game.id === 'clear') return part.finished ? { value: String(part.hits), unit: 'shots to clear' } : { value: String(part.onGoal), unit: 'down' };
   if (game.id === 'call') return { value: String(part.onGoal), unit: part.onGoal === 1 ? 'call hit' : 'calls hit' };
   return { value: String(part.score), unit: Math.abs(part.score) === 1 ? 'point' : 'points' };
 }
@@ -175,10 +175,10 @@ export function playerHeadline(part, game) {
 export function matchRules(setup, game) {
   if (hasEnd(game)) {
     const own = game.id === 'countdown' ? 'counts down their own 301' : 'clears their own stall';
-    return `Each player ${own}. Whoever finishes in fewer hits wins: once one has finished, the other plays on until they finish too or have had as many hits.`;
+    return `Each player ${own}. Whoever finishes in fewer shots wins: once one has finished, the other plays on until they finish too or have had as many shots.`;
   }
   const turns = setup.turn === 'all' ? 'all in one go' : `${setup.turn} at a time`;
-  return `Each player has ${setup.hitsEach} hits, ${turns}. The higher score wins.`;
+  return `Each player has ${setup.hitsEach} shots, ${turns}. The higher score wins.`;
 }
 
 // --- remembering the players on this device ---

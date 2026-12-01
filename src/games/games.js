@@ -427,11 +427,11 @@ export function gameRules(game, target = TEN_RING_TARGET) {
   if (cleanGame(game, target).id === 'call') {
     const avoid = (target.zones ?? []).filter((zone) => zone.points < 0);
     const cost = avoid.length ? ` ${avoid.map((zone) => zone.name).join(', ')} still costs ${-avoid[0].points}.` : '';
-    return `The app calls ${target.kind === 'zones' ? 'a spot' : 'a ring'}. ${CALL_POINTS} points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit.${cost}`;
+    return `The app calls ${target.kind === 'zones' ? 'a spot' : 'a ring'}. ${CALL_POINTS} points for hitting it; a shot anywhere else scores 0, and the call stays until it is hit.${cost}`;
   }
   const set = cleanGame(game, target);
   if (set.id === 'countdown') {
-    return `Start at ${COUNTDOWN_START}. Each hit takes its score off, doubles and trebles included. A hit worth more than is left is a bust and takes nothing off. Reach exactly 0 to finish.`;
+    return `Start at ${COUNTDOWN_START}. Each shot takes its score off, doubles and trebles included. A shot worth more than is left is a bust and takes nothing off. Reach exactly 0 to finish.`;
   }
   if (set.id === 'clear') {
     const worth = target.zones.map((zone) => `${zone.name.toLowerCase()} ${zone.points}`).join(', ');

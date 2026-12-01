@@ -65,10 +65,10 @@ describe('where the hits landed', () => {
   });
 });
 
-describe('how the game went, hit by hit', () => {
+describe('how the game went, shot by shot', () => {
   it('is the points of each hit in an ordinary game, on a scale up to the best a hit can score', () => {
     const chart = hitByHit(session(rings, { id: 'bullseye' }, [onRing(9), onRing(4), at(rings, 88, 88)]));
-    expect(chart).toMatchObject({ kind: 'columns', title: 'Points, hit by hit', unit: 'points', yMin: 0, yMax: 10, names: null });
+    expect(chart).toMatchObject({ kind: 'columns', title: 'Points, shot by shot', unit: 'points', yMin: 0, yMax: 10, names: null });
     expect(chart.bars).toEqual([
       { x: 1, y: 9, who: 0 },
       { x: 2, y: 4, who: 0 },
@@ -85,7 +85,7 @@ describe('how the game went, hit by hit', () => {
   it('is the points left in 301, starting from 301', () => {
     const hits = [dart(20, 41, { call: '301' }), dart(20, 41, { call: '241' }), at(darts, 80, -100, { call: '181' }), dart(19, 25, { call: '181' })];
     const chart = hitByHit(session(darts, { id: 'countdown' }, hits));
-    expect(chart).toMatchObject({ kind: 'steps', title: 'Points left, hit by hit', unit: 'left', yMin: 0, yMax: 301, names: null });
+    expect(chart).toMatchObject({ kind: 'steps', title: 'Points left, shot by shot', unit: 'left', yMin: 0, yMax: 301, names: null });
     expect(chart.lines).toEqual([
       [
         { x: 0, y: 301 },
@@ -111,7 +111,7 @@ describe('how the game went, hit by hit', () => {
     const oneDown = `1${'0'.repeat(15)}`;
     const hits = [at(stall, -54, -67, { call: none }), at(stall, -54, -67, { call: oneDown }), at(stall, 0, -22, { call: oneDown })];
     const chart = hitByHit(session(stall, { id: 'clear' }, hits));
-    expect(chart).toMatchObject({ kind: 'steps', title: 'Still standing, hit by hit', unit: 'standing', yMax: 16 });
+    expect(chart).toMatchObject({ kind: 'steps', title: 'Still standing, shot by shot', unit: 'standing', yMax: 16 });
     expect(chart.lines[0].map((point) => point.y)).toEqual([16, 15, 15, 14]);
   });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSkipCounter, skipWords } from '../sessions/skips.js';
-import { sessionSummaryHtml } from './sessionView.js';
+import { summarizeSession } from '../sessions/metrics.js';
+import { sessionStatsHtml, sessionSummaryHtml, targetPoints } from './sessionView.js';
+import { targetLegend } from './targetOverlay.js';
 
 /** A saved hit on the ring target: ring 10 is the middle, each ring a tenth of the way out. */
 const onRing = (ring, tMs) => ({ tMs, x: 0.5, y: 0.5, targetX: (10 - ring + 0.5) / 10, targetY: 0, score: ring, confidence: 1, frames: 5 });
@@ -33,7 +35,7 @@ describe('the list of hits on a result', () => {
   it('is folded under what was not counted, when something was', () => {
     const html = sessionSummaryHtml({ ...base, notCounted: { ...none, cooldown: 1 }, refused: [{ tMs: 6100, reason: 'cooldown', targetX: 0.35, targetY: 0 }] });
     expect(html).toContain('<details class="denied">');
-    expect(html).toContain('1 too soon after a hit');
+    expect(html).toContain('1 too soon after a shot');
     expect(rowsOf(html)).toHaveLength(4);
   });
 
@@ -52,7 +54,7 @@ describe('the list of hits on a result', () => {
     const marked = rows.map((row) => row.includes('hit-table__refused'));
     expect(marked).toEqual([true, false, false, true, true, false]);
     expect(rows[0]).toContain('<strong>Not counted:</strong> too faint · Ring 10');
-    expect(rows[3]).toContain('<strong>Not counted:</strong> too soon after a hit · Ring 7');
+    expect(rows[3]).toContain('<strong>Not counted:</strong> too soon after a shot · Ring 7');
     // Movement has no place of its own.
     expect(rows[4]).toContain('<strong>Not counted:</strong> movement in view</td>');
     // The hits keep their numbers: what was refused has none.
@@ -93,8 +95,56 @@ describe('noting each thing that was not counted', () => {
   });
 
   it('has words for each reason', () => {
-    expect(skipWords('cooldown')).toBe('too soon after a hit');
-    expect(skipWords('large')).toBe('too big to be a hit');
+    expect(skipWords('cooldown')).toBe('too soon after a shot');
+    expect(skipWords('large')).toBe('too big to be a shot');
     expect(skipWords('something else')).toBe('something else');
+  });
+});
+
+describe('shots, hits and misses', () => {
+  // The carnival: a duck, the gap between two ducks, a can, and the white paper beside the stack.
+  const at = (xMm, yMm, tMs) => ({ tMs, x: 0.5, y: 0.5, targetX: xMm / 100, targetY: yMm / 100, confidence: 1, frames: 5 });
+  const stall = { ...base, targetId: 'carnival', game: { id: 'zones' }, hits: [at(-54, -67, 1000), at(-27, -67, 2000), at(0, 88, 3000), at(40, 50, 4000)], notCounted: none };
+
+  it('counts a shot on the design as a hit and a shot beside it as a miss', () => {
+    expect(summarizeSession(stall)).toMatchObject({ hits: 4, onTarget: 2, misses: 2 });
+    expect(summarizeSession({ ...base, notCounted: none })).toMatchObject({ hits: 3, onTarget: 3, misses: 0 });
+  });
+
+  it('heads the result with the hits, and the misses under them', () => {
+    const tiles = sessionStatsHtml(summarizeSession(stall));
+    expect(tiles).toContain('<span class="stat__value">2</span><span class="stat__label">Hits</span><span class="stat__note">2 misses</span>');
+    const clean = sessionStatsHtml(summarizeSession({ ...base, notCounted: none }));
+    expect(clean).toContain('<span class="stat__value">3</span><span class="stat__label">Hits</span></div>');
+    expect(clean).not.toContain('stat__note');
+    const one = sessionStatsHtml(summarizeSession({ ...stall, hits: stall.hits.slice(0, 2) }));
+    expect(one).toContain('1 miss<');
+  });
+
+  it('calls them shots where there is no target to hit or miss', () => {
+    const summary = summarizeSession({ ...base, scored: false, targetId: null });
+    expect(summary.misses).toBeNull();
+    expect(sessionStatsHtml(summary)).toContain('<span class="stat__value">3</span><span class="stat__label">Shots</span>');
+  });
+
+  it('says in the details how the shots divide', () => {
+    const html = sessionSummaryHtml(stall);
+    expect(html).toContain('<dt>Shots</dt><dd>4 <small>2 hits, 2 misses</small></dd>');
+  });
+
+  it('marks a miss differently on the map, and says what the mark is', () => {
+    const marks = targetPoints(stall);
+    expect(marks.points.map((point) => point.miss)).toEqual([false, true, false, true]);
+    expect(marks.misses).toBe(true);
+    expect(targetPoints({ ...base, notCounted: none }).misses).toBe(false);
+    const html = sessionSummaryHtml(stall);
+    expect(html.split('class="target__miss"').length - 1).toBe(3); // two on the map, one in the legend
+    expect(targetLegend({ misses: true })).toContain('Miss</li>');
+    expect(targetLegend()).not.toContain('Miss</li>');
+  });
+
+  it('still judges a hit on something that costs points as a hit', () => {
+    const rescue = { ...base, targetId: 'rescue', game: { id: 'zones' }, hits: [at(20, 62, 1000)], notCounted: none };
+    expect(summarizeSession(rescue)).toMatchObject({ onTarget: 1, misses: 0, score: -10 });
   });
 });

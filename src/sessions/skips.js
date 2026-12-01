@@ -17,11 +17,11 @@
 export const SKIP_REASONS = Object.freeze(['large', 'motion', 'unstable', 'persistent', 'cooldown']);
 
 const WORDS = {
-  large: 'too big to be a hit',
+  large: 'too big to be a shot',
   motion: 'movement in view',
   unstable: 'the picture changed',
   persistent: 'stayed lit too long',
-  cooldown: 'too soon after a hit',
+  cooldown: 'too soon after a shot',
 };
 
 const STATE_REASONS = new Set(['large', 'motion', 'unstable']);

@@ -77,8 +77,8 @@ export function hitByHit(session) {
       line.push({ x: line.length, y: leftToDo(target, game, callAfter(target, game, hit.call, judged(hit))) });
     }
     return game.id === 'countdown'
-      ? { kind: 'steps', title: 'Points left, hit by hit', unit: 'left', xName: 'Hit', yMin: 0, yMax: start, names, lines }
-      : { kind: 'steps', title: 'Still standing, hit by hit', unit: 'standing', xName: 'Hit', yMin: 0, yMax: start, names, lines };
+      ? { kind: 'steps', title: 'Points left, shot by shot', unit: 'left', xName: 'Shot', yMin: 0, yMax: start, names, lines }
+      : { kind: 'steps', title: 'Still standing, shot by shot', unit: 'standing', xName: 'Shot', yMin: 0, yMax: start, names, lines };
   }
 
   if (game.id === 'call' && !setup) {
@@ -93,9 +93,9 @@ export function hitByHit(session) {
   const bars = session.hits.map((hit, i) => ({ x: i + 1, y: each[i].points, who: who(hit) }));
   return {
     kind: 'columns',
-    title: 'Points, hit by hit',
+    title: 'Points, shot by shot',
     unit: 'points',
-    xName: 'Hit',
+    xName: 'Shot',
     yMin: Math.min(0, ...bars.map((bar) => bar.y)),
     // The most one hit can score in this game, so a good hit reaches the top of the plot.
     yMax: Math.max(1, ...each.map((item) => item.max), ...bars.map((bar) => bar.y)),

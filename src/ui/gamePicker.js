@@ -81,11 +81,11 @@ function countdownHtml(game) {
     <div class="pick">
       <ul class="pick__points" aria-label="How it goes">
         <li><strong>${COUNTDOWN_START}</strong>to start from</li>
-        <li><strong>−</strong>each hit takes its score off</li>
+        <li><strong>−</strong>each shot takes its score off</li>
         <li><strong>0</strong>exactly, to finish</li>
       </ul>
-      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each hit, and what is left, out loud</span></label>
-      <p class="fine-print">Scored as the board is: a number, doubled on the outer ring and trebled on the inner one; the bull 50 and the ring round it 25. A hit worth more than is left is a bust and takes nothing off. The session ends by itself when you reach 0.</p>
+      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each shot, and what is left, out loud</span></label>
+      <p class="fine-print">Scored as the board is: a number, doubled on the outer ring and trebled on the inner one; the bull 50 and the ring round it 25. A shot worth more than is left is a bust and takes nothing off. The session ends by itself when you reach 0.</p>
     </div>`;
 }
 
@@ -95,7 +95,7 @@ function clearHtml(game, target) {
   return `
     <div class="pick">
       <ul class="zone-list" aria-label="Points for each thing on the stall">${rows}<li class="zone-list__row"><strong>0</strong><span>Something already down, or a miss</span></li></ul>
-      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each hit, and how many are left, out loud</span></label>
+      <label class="toggle"><input type="checkbox" data-voice${game.voice ? ' checked' : ''} /><span>Say each shot, and how many are left, out loud</span></label>
       <p class="fine-print">Each of the ${target.things.length} things on the stall counts once: the first hit knocks it down, and it is shown as gone on the screen. The session ends by itself when nothing is left standing.</p>
     </div>`;
 }
@@ -113,7 +113,7 @@ function zonesHtml(target, enabled) {
   return `
     <ul class="zone-list" aria-label="Points for each part of the target">${rows}<li class="zone-list__row"><strong>0</strong><span>A miss</span></li></ul>
     ${target.decorNote ? `<p class="fine-print">${target.decorNote}</p>` : ''}
-    ${enabled ? '' : `<p class="fine-print">Target is set to “No target: count only” in Dev settings, so hits will be counted but not scored.</p>`}`;
+    ${enabled ? '' : `<p class="fine-print">Target is set to “No target: count only” in Dev settings, so shots will be counted but not scored.</p>`}`;
 }
 
 function html(game, target, enabled) {
@@ -149,7 +149,7 @@ function html(game, target, enabled) {
           <li><strong>${p.near}</strong>next to it</li>
           <li><strong>${p.far}</strong>anywhere else</li>
         </ul>
-        <p class="fine-print">Tap a ring on the target, or use − and +. A hit off the target scores 0.</p>
+        <p class="fine-print">Tap a ring on the target, or use − and +. A shot off the target scores 0.</p>
       </div>`
       : game.id === 'call'
         ? callHtml(game, target)
@@ -163,7 +163,7 @@ function html(game, target, enabled) {
 
   return `
     <div class="game-tiles" role="radiogroup" aria-label="Game">${tiles}</div>
-    ${enabled ? ringPart : `<p class="fine-print">Games need the target. Target is set to “No target: count only” in Dev settings, so hits will be counted but not scored.</p>`}`;
+    ${enabled ? ringPart : `<p class="fine-print">Games need the target. Target is set to “No target: count only” in Dev settings, so shots will be counted but not scored.</p>`}`;
 }
 
 /**

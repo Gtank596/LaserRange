@@ -90,7 +90,7 @@ export function summarizeSession({ hits, scored, targetId, printScale, game, pla
   if (!scored) {
     return {
       hits: hits.length, scored: false, score: null, maxScore: null, accuracyPct: null, groupMm: null, onTarget: null, onGoal: null, zoneCounts: null,
-      avgCallMs: null, left: null, finished: null, goalName: null, players: null, match: null, game: null,
+      avgCallMs: null, left: null, finished: null, goalName: null, players: null, match: null, misses: null, game: null,
     };
   }
   const target = getTarget(targetId ?? undefined);
@@ -116,8 +116,10 @@ export function summarizeSession({ hits, scored, targetId, printScale, game, pla
     maxScore: totals.maxScore,
     accuracyPct: totals.accuracyPct,
     groupMm: groupSizeMm(hits, target, safePrintScale(printScale)),
-    /** Hits that were not misses: inside the rings, or in any zone. */
+    /** Hits: shots that landed on the target's design (inside the rings, or in any zone). `hits` above is every shot seen. */
     onTarget: totals.onTarget,
+    /** Misses: shots seen on the sheet that were not on the design. A shot that missed the sheet altogether was not seen and is nowhere. */
+    misses: hits.length - totals.onTarget,
     /** Hits by zone (see games/games.js judgeHit), misses under 'off'. */
     zoneCounts: totals.zoneCounts,
     /** Hits on the chosen ring, in a game that has one; null otherwise. */

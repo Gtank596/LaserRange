@@ -18,13 +18,14 @@ export function ringBandPath(ring, target = TEN_RING_TARGET) {
 
 /**
  * SVG markup for a ring target with hit markers.
- * Hits are amber discs with a dark outline; the most recent one also gets a
- * halo ring, so "latest" is carried by shape as well as position.
+ * Hits are amber discs with a dark outline; the most recent shot also gets a
+ * halo ring, so "latest" is carried by shape as well as position. A miss (a
+ * shot on the sheet but not on the target's design) is an open ring, not a disc.
  * In a game with a goal ring, that ring's band is filled and the centre is
  * drawn plain, and a hit on the goal ring is a diamond instead of a disc, so
  * "on your ring" is carried by shape too.
  * @param {object} options
- * @param {{ x: number, y: number, onGoal?: boolean }[]} [options.hits]
+ * @param {{ x: number, y: number, onGoal?: boolean, miss?: boolean }[]} [options.hits] every shot to mark
  * @param {string} options.label
  * @param {import('../calibration/scoring.js').TargetGeometry} [options.target]
  * @param {number | null} [options.goalRing] the ring to aim for, when the game has one
@@ -53,6 +54,7 @@ function hitMarks(hits, scale) {
       const cx = (hit.x * scale).toFixed(1);
       const cy = (hit.y * scale).toFixed(1);
       const halo = i === hits.length - 1 ? `<circle class="target__hit-halo" cx="${cx}" cy="${cy}" r="7.5"/>` : '';
+      if (hit.miss) return `${halo}<circle class="target__miss" cx="${cx}" cy="${cy}" r="3.6"/>`;
       const mark = hit.onGoal
         ? `<rect class="target__hit target__hit--goal" x="${(hit.x * scale - 3.6).toFixed(1)}" y="${(hit.y * scale - 3.6).toFixed(1)}" width="7.2" height="7.2" transform="rotate(45 ${cx} ${cy})"/>`
         : `<circle class="target__hit" cx="${cx}" cy="${cy}" r="4"/>`;
@@ -74,9 +76,10 @@ function zoneOverlaySvg({ hits, label, target, callShape, goalShape, downShapes 
 
 /**
  * Legend explaining the marker shapes used by targetOverlaySvg.
- * @param {{ goalRing?: number | null, goalLabel?: string | null }} [options] goalLabel: words for the diamond, when it is not a ring
+ * @param {{ goalRing?: number | null, goalLabel?: string | null, misses?: boolean }} [options] goalLabel: words for
+ *   the diamond, when it is not a ring. misses: whether to say what the open ring is
  */
-export function targetLegend({ goalRing = null, goalLabel = null } = {}) {
+export function targetLegend({ goalRing = null, goalLabel = null, misses = false } = {}) {
   const words = goalLabel ?? (goalRing ? `On ring ${goalRing}` : null);
   const goal = words
     ? `<li><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect class="target__hit target__hit--goal" x="-3.6" y="-3.6" width="7.2" height="7.2" transform="rotate(45)"/></svg>${words}</li>`
@@ -85,7 +88,8 @@ export function targetLegend({ goalRing = null, goalLabel = null } = {}) {
   <ul class="legend" aria-label="Marker legend">
     ${goal}
     <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit" r="4"/></svg>${words ? 'Other hit' : 'Hit'}</li>
-    <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit-halo" r="7.5"/><circle class="target__hit" r="4"/></svg>Latest hit</li>
+    ${misses ? '<li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__miss" r="3.6"/></svg>Miss</li>' : ''}
+    <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle class="target__hit-halo" r="7.5"/><circle class="target__hit" r="4"/></svg>Latest shot</li>
   </ul>`;
 }
 

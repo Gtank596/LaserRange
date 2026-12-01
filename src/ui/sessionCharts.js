@@ -50,7 +50,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 /** What is said under the plot for the mark at `index`. */
 function readoutText(chart, index) {
   if (chart.kind === 'steps') {
-    const after = index === 0 ? 'At the start' : `After ${plural(index, 'hit')}`;
+    const after = index === 0 ? 'At the start' : `After ${plural(index, 'shot')}`;
     const values = chart.lines.map((line, i) => {
       // A player with fewer hits than that is shown as they ended, and it says after how many.
       const last = line.length - 1;
@@ -121,8 +121,8 @@ function landingsHtml(rows) {
   const most = Math.max(...rows.map((row) => row.count));
   return `
     <figure class="chart">
-      <figcaption class="chart__title">Where the hits landed</figcaption>
-      <ul class="bars" aria-label="Hits on each part of the target">${rows
+      <figcaption class="chart__title">Where the shots landed</figcaption>
+      <ul class="bars" aria-label="Shots on each part of the target">${rows
         .map((row) => `<li class="bars__row"><span class="bars__label">${row.label}</span><span class="bars__track"><span class="bars__bar" style="width:${n1((row.count / most) * 100)}%"></span></span><span class="bars__count">${row.count}</span></li>`)
         .join('')}</ul>
     </figure>`;

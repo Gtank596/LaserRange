@@ -19,7 +19,7 @@ import { summarizeSession } from './metrics.js';
 // player's part counts by itself, and the record remembers whose it was.
 //
 // UNVERIFIED: a record rests on what the camera saw. A flash it missed is not
-// a hit, so "finished in 14 hits" means 14 hits the app counted.
+// a shot, so "finished in 14 shots" means 14 shots the app counted.
 
 export const MIN_HITS_FOR_BEST = 5;
 export const MIN_CALLS_FOR_BEST = 5;
@@ -91,9 +91,9 @@ export function newBests(session, earlier) {
   return previous === null || beats(top, previous) ? [{ performance: top, previous }] : [];
 }
 
-/** A performance in words: "finished in 14 hits", "3.2 s a call", "78% of the points, over 12 hits". */
+/** A performance in words: "finished in 14 shots", "3.2 s a call", "78% of the points, over 12 shots". */
 export function describePerformance(performance) {
-  if (performance.kind === 'finish') return `finished in ${performance.value} hit${performance.value === 1 ? '' : 's'}`;
+  if (performance.kind === 'finish') return `finished in ${performance.value} shot${performance.value === 1 ? '' : 's'}`;
   if (performance.kind === 'callTime') return `${(performance.value / 1000).toFixed(1)} s a call`;
-  return `${performance.value}% of the points, over ${performance.hits} hits`;
+  return `${performance.value}% of the points, over ${performance.hits} shots`;
 }

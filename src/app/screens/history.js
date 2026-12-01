@@ -175,7 +175,7 @@ export function historyScreen(root) {
           <section class="card empty">
             ${icons.clock}
             <h2>No saved sessions yet</h2>
-            <p>A session is saved here, on this device, when it ends with at least one hit. Nothing is uploaded.</p>
+            <p>A session is saved here, on this device, when it ends with at least one shot. Nothing is uploaded.</p>
           </section>
           <a class="btn btn--primary btn--block" href="#/session">${icons.play}Start session</a>`;
         return;

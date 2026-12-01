@@ -47,6 +47,17 @@ export function sessionTagsHtml(session) {
  * was not scored. In a game with a goal of its own the third tile is that:
  * hits on the chosen ring, calls hit, points left in 301, things knocked down.
  */
+/**
+ * The first headline tile. A hit is a shot that landed on the target's design;
+ * a shot on the sheet but off the design is a miss, and is counted under the
+ * hits. Without a target there is no telling them apart: every shot is a shot.
+ */
+function hitsTileHtml(summary) {
+  if (!summary.scored) return `<div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Shots</span></div>`;
+  const misses = summary.misses ? `<span class="stat__note">${summary.misses} miss${summary.misses === 1 ? '' : 'es'}</span>` : '';
+  return `<div class="stat"><span class="stat__value">${summary.onTarget}</span><span class="stat__label">Hits</span>${misses}</div>`;
+}
+
 export function sessionStatsHtml(summary, label = 'Session summary') {
   if (summary.players) {
     // Two players: the hits, and how each of them did. The winner's tile is outlined.
@@ -58,7 +69,7 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
       .join('');
     return `
     <section class="stats" aria-label="${label}">
-      <div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Hits</span></div>
+      ${hitsTileHtml(summary)}
       ${tiles}
     </section>`;
   }
@@ -76,7 +87,7 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
         : `<div class="stat"><span class="stat__value">${accuracy}</span><span class="stat__label">Accuracy</span></div>`;
   return `
     <section class="stats" aria-label="${label}">
-      <div class="stat"><span class="stat__value">${summary.hits}</span><span class="stat__label">Hits</span></div>
+      ${hitsTileHtml(summary)}
       <div class="stat"><span class="stat__value">${score}</span><span class="stat__label">Score</span></div>
       ${third}
     </section>`;
@@ -90,6 +101,9 @@ export function sessionStatsHtml(summary, label = 'Session summary') {
  * @param {object} session
  * @param {{ player?: number }} [options] player: with two players, show only this one's hits (0 or 1)
  */
+/** How a shot is marked on the map, from what it was judged as: on the game's goal, a plain hit, or a miss. */
+const markOf = (zone) => ({ onGoal: GOAL_ZONES.includes(zone), miss: zone === 'off' });
+
 export function targetPoints(session, { player } = {}) {
   const target = getTarget(session.targetId ?? undefined);
   const game = sessionGame(session);
@@ -108,8 +122,10 @@ export function targetPoints(session, { player } = {}) {
     points: inView.map((hit) => ({
       x: hit.targetX,
       y: hit.targetY,
-      onGoal: GOAL_ZONES.includes(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call).zone),
+      ...markOf(judgeHit({ x: hit.targetX, y: hit.targetY }, target, game, hit.call).zone),
     })),
+    // Whether any shot was a miss, so the legend can say what the open ring is.
+    misses: session.scored ? summarizeSession(session).misses > 0 : false,
     outside: session.hits.length - inView.length,
     // The ring picked out on the ring target; a zone target picks its ring out by shape.
     goalRing: game?.id === 'ring' && target.kind !== 'zones' ? game.ring : null,
@@ -126,17 +142,17 @@ export function sessionMapHtml(session, { title = 'Hit map' } = {}) {
     return `
       <section class="card">
         <div class="card__head"><h2 class="card__title">${title}</h2>${sessionTagsHtml(session)}</div>
-        <p class="fine-print">This session had no target calibration, so hits were counted but not placed on the target or scored.</p>
+        <p class="fine-print">This session had no target, so shots were counted but not placed or scored.</p>
       </section>`;
   }
   const target = getTarget(session.targetId ?? undefined);
-  const { points, outside, goalRing, goalLabel, goalShape: ringShape, downShapes: down } = targetPoints(session);
+  const { points, outside, goalRing, goalLabel, goalShape: ringShape, downShapes: down, misses } = targetPoints(session);
   return `
     <section class="card">
       <div class="card__head"><h2 class="card__title">${title}</h2>${sessionTagsHtml(session)}</div>
-      ${targetOverlaySvg({ hits: points, target, goalRing, goalShape: ringShape, downShapes: down, label: `Target with ${points.length} hit${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
-      ${targetLegend({ goalRing, goalLabel })}
-      ${outside ? `<p class="fine-print">${outside} hit${outside === 1 ? '' : 's'} landed outside the ${target.kind === 'zones' ? 'sheet' : 'rings'} and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
+      ${targetOverlaySvg({ hits: points, target, goalRing, goalShape: ringShape, downShapes: down, label: `Target with ${points.length} shot${points.length === 1 ? '' : 's'} marked${goalRing ? `, ring ${goalRing} picked out` : ''}` })}
+      ${targetLegend({ goalRing, goalLabel, misses })}
+      ${outside ? `<p class="fine-print">${outside} shot${outside === 1 ? '' : 's'} landed outside the ${target.kind === 'zones' ? 'sheet' : 'rings'} and ${outside === 1 ? 'is' : 'are'} not drawn.</p>` : ''}
     </section>`;
 }
 
@@ -174,10 +190,10 @@ function matchHtml(summary) {
       <div class="card__head"><h2 class="card__title">Match</h2></div>
       <p class="match-result">${match.done && match.winner !== 'draw' ? icons.trophy : icons.info}<strong>${result}</strong></p>
       <table class="hit-table">
-        <thead><tr><th scope="col">Player</th><th scope="col">Hits</th><th scope="col">Result</th></tr></thead>
+        <thead><tr><th scope="col">Player</th><th scope="col">Shots</th><th scope="col">Result</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p class="fine-print">${matchRules(match, game)}${hasEnd(game) ? ` A turn was ${match.turn === 'all' ? 'the whole go' : `${match.turn} hits`}.` : ''}</p>
+      <p class="fine-print">${matchRules(match, game)}${hasEnd(game) ? ` A turn was ${match.turn === 'all' ? 'the whole go' : `${match.turn} shots`}.` : ''}</p>
     </section>`;
 }
 
@@ -250,9 +266,9 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
   const target = getTarget(session.targetId ?? undefined);
   const group =
     summary.scored && summary.groupMm !== null
-      ? `${summary.groupMm.toFixed(0)} mm <small>widest distance between two hits, ${groupBasis(session)}</small>`
+      ? `${summary.groupMm.toFixed(0)} mm <small>widest distance between two shots, ${groupBasis(session)}</small>`
       : summary.scored
-        ? 'needs two hits'
+        ? 'needs two shots'
         : 'needs a calibration';
   // What the app saw and would not count: refused outright, or too faint. Only then is the list of hits offered.
   const refused = totalSkips(session.notCounted);
@@ -263,7 +279,7 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
   return `
     ${
       session.simulated
-        ? `<p class="banner banner--sample" role="note"><span><strong>Simulated session.</strong> These hits were drawn by the app's test pattern, not seen by a camera.</span></p>`
+        ? `<p class="banner banner--sample" role="note"><span><strong>Simulated session.</strong> These shots were drawn by the app's test pattern, not seen by a camera.</span></p>`
         : ''
     }
     ${bestsHtml(bests)}
@@ -277,7 +293,7 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
       <dl class="metrics">
         <div class="metric metric--wide"><dt>Started</dt><dd>${formatWhen(session.startedAt)}</dd></div>
         <div class="metric"><dt>Length</dt><dd>${formatClock(session.durationMs)}${session.pausedMs >= 1000 ? ` <small>plus ${formatClock(session.pausedMs)} paused</small>` : ''}</dd></div>
-        <div class="metric"><dt>${target.kind === 'zones' ? 'On the target' : 'On the rings'}</dt><dd>${summary.scored ? `${summary.onTarget} of ${summary.hits}` : '–'}</dd></div>
+        <div class="metric"><dt>Shots</dt><dd>${summary.hits}${summary.scored ? ` <small>${summary.onTarget} hit${summary.onTarget === 1 ? '' : 's'}, ${summary.misses} miss${summary.misses === 1 ? '' : 'es'}</small>` : ''}</dd></div>
         ${
           summary.scored
             ? `<div class="metric metric--wide"><dt>${summary.game.id === 'zones' ? 'Target' : 'Game'}</dt><dd>${gameLabel(summary.game, target)} <small>${gameRules(summary.game, target)}</small></dd></div>`
@@ -286,9 +302,9 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
         ${solo === 'zones' ? `<div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>` : ''}
         ${
           solo === 'call'
-            ? `<div class="metric"><dt>Calls hit</dt><dd>${summary.onGoal} <small>in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}</small></dd></div>
+            ? `<div class="metric"><dt>Calls hit</dt><dd>${summary.onGoal} <small>in ${summary.hits} shot${summary.hits === 1 ? '' : 's'}</small></dd></div>
                <div class="metric"><dt>Time per call</dt><dd>${summary.avgCallMs === null ? 'needs two calls hit' : `${(summary.avgCallMs / 1000).toFixed(1)} s <small>on average</small>`}</dd></div>
-               <div class="metric metric--wide"><dt>The other hits</dt><dd>${callMissesText(summary, target)}</dd></div>
+               <div class="metric metric--wide"><dt>The other shots</dt><dd>${callMissesText(summary, target)}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}${summary.accuracyPct !== null ? ` <small>${summary.accuracyPct}%</small>` : ''}</dd></div>`
             : ''
         }
@@ -300,14 +316,14 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
         }
         ${
           solo === 'countdown'
-            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Finished: ${COUNTDOWN_START} down to 0 in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.left} left of ${COUNTDOWN_START} <small>not finished</small>`}</dd></div>
+            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Finished: ${COUNTDOWN_START} down to 0 in ${summary.hits} shot${summary.hits === 1 ? '' : 's'}` : `${summary.left} left of ${COUNTDOWN_START} <small>not finished</small>`}</dd></div>
                <div class="metric"><dt>Busts</dt><dd>${summary.zoneCounts.bust ?? 0}</dd></div>
                <div class="metric"><dt>Missed the board</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>`
             : ''
         }
         ${
           solo === 'clear'
-            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Stall cleared: all ${summary.onGoal} down in ${summary.hits} hit${summary.hits === 1 ? '' : 's'}` : `${summary.onGoal} down, ${summary.left} still standing <small>not finished</small>`}</dd></div>
+            ? `<div class="metric metric--wide"><dt>How it went</dt><dd>${summary.finished ? `Stall cleared: all ${summary.onGoal} down in ${summary.hits} shot${summary.hits === 1 ? '' : 's'}` : `${summary.onGoal} down, ${summary.left} still standing <small>not finished</small>`}</dd></div>
                <div class="metric"><dt>On something already down</dt><dd>${summary.zoneCounts.again ?? 0}</dd></div>
                <div class="metric"><dt>Missed</dt><dd>${summary.zoneCounts.off ?? 0}</dd></div>
                <div class="metric"><dt>Points</dt><dd>${summary.score} of ${summary.maxScore}</dd></div>`
@@ -319,7 +335,7 @@ export function sessionSummaryHtml(session, { bests = [], actions = '' } = {}) {
         denied
           ? `<details class="denied">
               <summary><span class="denied__label">Seen but not counted</span><span class="denied__what">${denied}</span></summary>
-              <p class="fine-print">Every hit that was counted, and among them, marked, each time the app saw something and did not count it. A flash the camera never caught is not here.${
+              <p class="fine-print">Every shot that was counted, and among them, marked, each time the app saw something and did not count it. A flash the camera never caught is not here.${
                 unlisted > 0 ? ` ${unlisted} of the ones not counted ${unlisted === 1 ? 'is' : 'are'} not in the list: ${session.refused || !refused ? 'only the first of a long run are kept' : 'this session was saved before each one was noted'}.` : ''
               }</p>
               <table class="hit-table">

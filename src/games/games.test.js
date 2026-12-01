@@ -302,8 +302,8 @@ describe('Called shot', () => {
   it('names the game and states its rules', () => {
     expect(gameLabel(CALL, T)).toBe('Called shot');
     expect(gameLabel(CALL, dots)).toBe('Five dots · Called shot');
-    expect(gameRules(CALL, T)).toBe('The app calls a ring. 10 points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit.');
-    expect(gameRules(CALL, rescue)).toBe('The app calls a spot. 10 points for hitting it; a hit anywhere else scores 0, and the call stays until it is hit. The friend still costs 10.');
+    expect(gameRules(CALL, T)).toBe('The app calls a ring. 10 points for hitting it; a shot anywhere else scores 0, and the call stays until it is hit.');
+    expect(gameRules(CALL, rescue)).toBe('The app calls a spot. 10 points for hitting it; a shot anywhere else scores 0, and the call stays until it is hit. The friend still costs 10.');
   });
 
   it('describes a hit', () => {
@@ -541,7 +541,7 @@ describe('Clear the stall on the carnival', () => {
   });
 });
 
-describe('Called shot, played hit by hit', () => {
+describe('Called shot, played shot by shot', () => {
   const dots = getTarget('dots');
   const CALL = { id: 'call', voice: true };
 

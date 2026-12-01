@@ -74,7 +74,7 @@ describe('describeSkips', () => {
   });
 
   it('lists only the reasons that happened, in a fixed order', () => {
-    expect(describeSkips({ cooldown: 1, large: 2, motion: 0, unstable: 0, persistent: 0 })).toBe('2 too big to be a hit · 1 too soon after a hit');
+    expect(describeSkips({ cooldown: 1, large: 2, motion: 0, unstable: 0, persistent: 0 })).toBe('2 too big to be a shot · 1 too soon after a shot');
   });
 });
 
