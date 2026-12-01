@@ -2279,3 +2279,305 @@ details.card[open] > summary {
 .field-need .icon {
   flex: none;
 }
+
+/* ---------- How it works (the tutorial) ---------- */
+
+/* Where you are: a row of bars and, in words, "Step 2 of 6". */
+.tutorial__progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.tutorial__dot {
+  width: 16px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.tutorial__dot.is-done {
+  background: var(--ring);
+}
+
+.tutorial__dot.is-now {
+  width: 30px;
+  background: var(--accent);
+}
+
+.tutorial__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The picture: a darker panel at the top of the card, the same height on most steps so the text does not jump about. */
+.tutorial__figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 196px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+}
+
+.tutorial__title {
+  margin-top: var(--space-1);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tutorial__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tutorial__body p {
+  color: var(--text-2);
+}
+
+.tutorial__body strong {
+  color: var(--text);
+}
+
+/* Sheets on a wall, and the same small pictures used on the session screen. */
+.tutorial__wall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.tutorial__sheet {
+  display: block;
+  width: 30%;
+  max-width: 112px;
+}
+
+.tutorial__sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The drawings: the phone watching the sheet, and what the camera should and should not see. */
+.place,
+.frames {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+}
+
+.place__floor {
+  fill: none;
+  stroke: var(--ring-minor);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.place__wall {
+  fill: var(--ring-minor);
+}
+
+.place__paper {
+  fill: var(--text);
+}
+
+.place__view {
+  fill: rgba(99, 212, 175, 0.14);
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  stroke-linejoin: round;
+}
+
+.place__tripod {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.place__phone {
+  fill: var(--accent);
+}
+
+.place__person {
+  fill: var(--ring);
+}
+
+.place__aim {
+  fill: none;
+  stroke: var(--hit);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1 5;
+}
+
+.place__measure {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.2;
+}
+
+.place__label {
+  fill: var(--text-2);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.place__label--small {
+  font-weight: 500;
+}
+
+.frames__screen {
+  fill: var(--surface);
+  stroke: var(--ring);
+  stroke-width: 2;
+}
+
+.frames__sheet {
+  fill: var(--text);
+}
+
+.frames__border {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 3;
+}
+
+.frames__ring {
+  fill: none;
+  stroke: var(--ring-minor);
+  stroke-width: 1.5;
+}
+
+.frames__yes,
+.frames__no {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.frames__yes {
+  stroke: var(--accent);
+}
+
+.frames__no {
+  stroke: var(--hit);
+}
+
+/* What is chosen before a session: four small tiles. */
+.tutorial__choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.tutorial__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--card);
+  text-align: center;
+}
+
+.tutorial__choice small {
+  order: -1;
+  color: var(--text-2);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial__choice b {
+  font-size: 0.85rem;
+}
+
+.tutorial__choice .tutorial__sheet,
+.tutorial__big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 58px;
+}
+
+.tutorial__choice .tutorial__sheet svg {
+  width: auto;
+  height: 100%;
+}
+
+.tutorial__big {
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A target to tap, to see a hit and a miss before the first session. */
+.tutorial__try {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+#t-try-target {
+  width: min(100%, 215px);
+  /* The edge of the sheet: a tap inside it but off the rings is a miss. */
+  border: 1.5px solid var(--ring-minor);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tutorial__try-line {
+  min-height: 2.9em;
+  margin-top: var(--space-2);
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tutorial__try .link-button {
+  min-height: 36px;
+}
+
+/* A result made of sample data, and labelled as that. */
+.tutorial__sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.tutorial__sample > .tag {
+  align-self: flex-start;
+}

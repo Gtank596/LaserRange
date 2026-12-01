@@ -69,6 +69,12 @@ export function homeScreen(root) {
         ${icons.forward}
       </a>
 
+      <a class="row-link" href="#/tutorial">
+        ${icons.book}
+        <span class="row-link__text">How it works<small>A short walk-through, from printing a target to reading your results</small></span>
+        ${icons.forward}
+      </a>
+
       <a class="row-link" href="#/welcome">
         ${icons.info}
         <span class="row-link__text">Welcome and safety<small>What the app does, and the safety reminder</small></span>

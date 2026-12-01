@@ -42,7 +42,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Saved sessions (IndexedDB on the device) and History: list, one session in full, a tally of what was seen but not counted and why, copy as JSON, delete | Built; 15 unit tests against a stand-in database, and saved, reloaded and deleted in a desktop browser. On the iPhone two sessions were saved and exported from History. **Whether they survive closing the app or restarting the phone is not recorded** |
 | History: one Progress chart for a chosen game on a chosen target (by the measure that game is judged on, and group size where that means something), the bests, and the sessions by day with each one's target, game and result | Rebuilt Nov 30 from three stacked charts (accuracy, group size, hits per session) and a plain list. Unit tests on which sessions go on which chart, the bests, and the words on each row. Checked in a desktop browser with made-up records, since removed. **Not seen on the iPhone** |
 | Offline use: a service worker keeps a copy of each build on the device; opening the app asks the network first and falls back to the saved copy; the home screen shows whether a copy is saved | Built; 5 unit tests on how the file list is made. In a desktop browser with the server switched off, the built app reloaded, ran and saved a test-pattern session, and showed History. On the iPhone it was reported working, and a camera session was run and saved with no connection (see "A session with no connection") |
-| First-run welcome: what the app does, the safety reminder, what to expect from the camera prompt. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
+| First-run welcome: what the app does and the safety reminder. Shown in place of every screen until acknowledged on the device, and readable again from the dashboard | Built; 6 unit tests on remembering the acknowledgement. Checked in a desktop browser. **Not seen on the iPhone** |
 | Gift card: 4 × 6 in, to print, with a QR code that opens the app (under Dev settings) | Built; checked in a desktop browser only. **Not yet printed, and the code not yet scanned with a phone** |
 | Dev settings: the camera check, the detection lab, the gift card, and the detection settings a session runs with (source, sensitivity, dot size limit, target), kept off the dashboard and off the session screen | Built; checked in a desktop browser |
 | Quick start: a play button at the top of the Game card on the session screen, which starts the session as it is set | Built; checked in a desktop browser |
@@ -55,7 +55,7 @@ found, 19 flashes were counted and placed on the rings, and two flashes in the m
 | Two players in one session: each plays their own game on the same sheet, in turns of 3, 5 or 10 hits or the whole go; the app keeps both scores, says whose turn it is, and names the winner | Built; a Bullseye match played out and a 301 match begun, as simulated sessions in a desktop browser. **Not run on the phone** |
 | Personal bests: the best done in each game on each target, shown under the game and announced when a session beats it | Built; checked in a desktop browser against saved sessions. **No real session has set one through the app yet** |
 | A dot on bright paper: where the background is too bright for redness to rise by the usual amount, a pixel counts for 60% of the room it has left. Flashes that got half way to counting are noted as "too faint to count", shown for a moment and saved with the session, with the pixel the camera gave | Built after a run in which hits on the lighter parts of the Carnival sheet were weak or missing. Run again on the iPhone in the same place afterwards: all 16 things on the sheet were hit, the white star included, and every hit but one read at full strength (see "The same sheet after the change"). **One room, one light, one distance** |
-| In-app tutorial | Not built. Planned for when the rest of the app is done; it replaces the printed guide, which was built and then removed (Nov 28) |
+| In-app tutorial, "How it works": six short steps with pictures, one to a screen, with a target to tap on the Shoot step. Shown once after the welcome, and opened from the dashboard after that | Built Nov 30; 14 unit tests on remembering it was shown and on what it says. Checked in a desktop browser at phone size. **Not seen on the iPhone** |
 
 ## Setup (Windows 11)
 
@@ -612,8 +612,9 @@ Things in this run that are not explained or not checked:
 
 ## The dashboard, Dev settings and the gift card
 
-The dashboard carries only what a session needs: Start session, History, Print the target, and Welcome and
-safety. The first-run welcome goes straight to the dashboard on **I understand**.
+The dashboard carries only what a session needs: Start session, History, Print the target, How it works, and
+Welcome and safety. On **I understand** the first-run welcome goes on to How it works the first time, and to
+the dashboard once that has been shown.
 
 **Dev settings** (bottom of the dashboard) holds the tools used to build and test the app: the camera check, the
 detection lab, the gift card, and the detection settings. The hope is that the person the app is for never
@@ -736,10 +737,43 @@ settings), or a session could not start or was stopped.
 does what Start session at the bottom of the screen does, for someone who has the target and game set already
 and does not want to scroll.
 
-There is no guide in the app. A printable quick guide was built on Nov 28 and removed the same day: Gabriel
-will be there to show how the app works, and an in-app tutorial is planned for when the rest of the app is
-done. The guide's text is in the Git history (`src/app/screens/guide.js`, commit `e6c5168`) if it is useful for
-the tutorial.
+There is no printed guide. A printable quick guide was built on Nov 28 and removed the same day: Gabriel
+will be there to show how the app works. Its place is taken by the in-app tutorial below. The guide's text is
+in the Git history (`src/app/screens/guide.js`, commit `e6c5168`).
+
+### How it works (the tutorial)
+
+Built Nov 30, once the rest of the app had settled. Gabriel's brief for it: expect some common sense, and do
+not repeat the warning from the welcome.
+
+- **Six steps, one to a screen,** each a picture, a heading and two or three short paragraphs: Print a target,
+  Prop up the phone, Choose what to shoot, Shoot, See how you did, and If shots are not counting. Back and
+  Next under the card (the arrow keys do the same at a keyboard), "Step 2 of 6" and a row of bars above it,
+  and Home in the corner to leave at any point. The last step's button is Start session.
+- **The pictures** are drawn in the app's own style: three of the printed sheets side by side; the phone on a
+  stand watching the sheet while the person stands further back, with "your distance" marked between the
+  person and the target; the four things chosen before a session; a sample result; and two camera views, one
+  with the whole sheet in the picture (a tick) and one with the sheet cut off (a cross), told apart by the
+  marks and by words.
+- **A target to tap** on the Shoot step. Each tap is judged by the same rule as a real shot (`judgeHit`) and
+  drawn the way a session draws it: a dot for a hit, an open ring for a miss, a halo round the latest. A line
+  under it says what the tap was and keeps count ("A hit on ring 7: 7 points. 2 hits, 1 miss, 17 points.").
+  Nothing is saved; Clear empties it. It keeps the latest 12 taps.
+- **The sample result** on the See how you did step is made from the same sample hits as the empty dashboard,
+  with one miss added, and is tagged "Sample".
+- **When it is shown.** Once, straight after **I understand** on the first-run welcome. Opening it marks it
+  as shown (`laserrange.tutorial` on the device), so it is never forced: someone who leaves half way is not
+  sent back to it. After that it is the **How it works** row on the dashboard.
+- **What it leaves out, on purpose.** The welcome's safety reminder is not repeated. Like the rest of the app
+  it says nothing about a firearm and gives no handling advice; it speaks of "every flash from the cartridge
+  that lands on the sheet" and leaves how the flash comes about to the cartridge's own instructions. The
+  tests check both. The note about the phone asking to use the camera moved here from the welcome.
+- **It has to be kept in step with the screens.** It names buttons and cards ("Start session", the round play
+  button beside "Game", the square button beside "Session", the button beside "Target"). When one of those
+  changes, the wording in `src/app/screens/tutorial.js` has to change with it.
+- **Not verified:** on the iPhone. Checked in a desktop browser at phone size (375 by 812): every step, Back
+  and Next, the hand-off from the welcome on a fresh device, and taps on the practice target (centre, an outer
+  ring, and a corner off the rings).
 
 The **gift card** is a 4 × 6 inch card to print and cut out, with three lines that can be changed (For,
 Message, From; kept on the device only) and a **QR code for the app's address**.
@@ -1175,7 +1209,7 @@ public/                 manifest and icons (PNG icons generated by scripts/make-
 scripts/make-icons.mjs  dependency-free icon generator: npm run icons
 src/
   main.js               entry: routes -> screens
-  app/                  router, shared state, build label, wake lock, speech for Called shot, the first-run welcome's memory, screens (welcome, home, session, history, calibrate, print, dev, card, camera, lab)
+  app/                  router, shared state, build label, wake lock, speech for Called shot, the first-run welcome's memory and the tutorial's, screens (welcome, tutorial, home, session, history, calibrate, print, dev, card, camera, lab)
   camera/               stream, video session, frame loop, frame statistics, pixel sampler, feature probe, error messages
   detection/            frame detector, region finder, hit grouping, settings, scoring against ground truth
   games/                games: what a hit is worth under each game's rules, and the remembered choice; two players taking turns (match.js)
@@ -1267,5 +1301,5 @@ in shooting practice, and a session at 3 yards is not the same feat as one at 10
 6. Real pipeline: detection on camera frames, thresholds, measured hit/miss rates (**go/no-go Dec 5**)
 7. ~~Sessions, IndexedDB, history, trend charts, pause, offline service worker~~ (a scored session, pause and
    the charts still to try on the phone), ~~first-run welcome with the safety reminder~~, ~~QR gift card~~ (still to
-   print, and the printed code still to scan with the phone). The printable guide was built and removed; an
-   in-app tutorial takes its place and is still to build
+   print, and the printed code still to scan with the phone). The printable guide was built and removed; ~~an
+   in-app tutorial takes its place~~ (still to see on the phone)

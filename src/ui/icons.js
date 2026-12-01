@@ -25,5 +25,6 @@ export const icons = {
   pulse: stroke('<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>'),
   search: stroke('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'),
   trash: stroke('<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>'),
+  book: stroke('<path d="M12 6.5C10 5 7 4.6 3.5 5v13.5c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5c-3.5-.4-6.5 0-8.5 1.5z"/><path d="M12 6.5V20"/>'),
   trophy: stroke('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 5.5H5a2.6 2.6 0 0 0 3.2 3.6"/><path d="M16 5.5h3a2.6 2.6 0 0 1-3.2 3.6"/><path d="M12 13v3.5"/><path d="M8.5 20h7"/><path d="M10 16.5h4V20h-4z"/>'),
 };

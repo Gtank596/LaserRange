@@ -1,11 +1,12 @@
 import { icons } from '../../ui/icons.js';
 import { navigate } from '../router.js';
+import { hasSeenTutorial } from '../tutorial.js';
 import { hasSeenWelcome, markWelcomeSeen } from '../welcome.js';
 
 // The first-run welcome: what the app does and the safety reminder. Shown
 // before anything else until it has been acknowledged on this device, and
-// reachable from the dashboard afterwards. "I understand" goes straight to the
-// dashboard.
+// reachable from the dashboard afterwards. "I understand" goes on to "How it
+// works" the first time, and to the dashboard once that has been shown.
 //
 // The safety wording is deliberately narrow. The app cannot know anything
 // about a firearm, so it never says or implies that one is safe or unloaded,
@@ -42,7 +43,7 @@ export function welcomeScreen(root) {
 
       <div class="stack" id="w-ack" ${firstRun ? '' : 'hidden'}>
         <button class="btn btn--primary btn--block" id="w-understand" type="button">${icons.check}I understand</button>
-        <p class="fine-print">You can read this again at any time from the dashboard. The first time you start a session, the phone asks whether LaserRange may use the camera: choose Allow.</p>
+        <p class="fine-print">You can read this again at any time from the dashboard.</p>
       </div>
 
       <div class="stack" id="w-unsaved" hidden>
@@ -52,8 +53,8 @@ export function welcomeScreen(root) {
     </main>`;
 
   // On the first run this screen is shown whatever the address is, so a plain
-  // link to the dashboard might not change the address. Ask the router instead.
-  const toDashboard = () => navigate('#/');
+  // link might not change the address. Ask the router instead.
+  const toDashboard = () => navigate(hasSeenTutorial() ? '#/' : '#/tutorial');
 
   root.querySelector('#w-understand').addEventListener('click', () => {
     if (markWelcomeSeen()) return toDashboard();
